@@ -1,0 +1,8 @@
+{
+  "name": "Marmara Kulüp Simülatörü",
+  "description": "Marmara Üniversitesi öğrenci kulübünü yönettiğin izometrik pixel-art kulüp yönetim oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

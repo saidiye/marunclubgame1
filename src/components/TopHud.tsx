@@ -8,6 +8,7 @@ import {
 } from '../game/calendar';
 import {
   PixelCalendarIcon,
+  PixelCameraIcon,
   PixelCoinIcon,
   PixelEnergyIcon,
   PixelExamIcon,
@@ -18,6 +19,7 @@ import {
   PixelSoundIcon,
   PixelTrophyIcon,
 } from '../pixel/HudIcons';
+import { MarmaraPixelLogo } from '../pixel/MarmaraLogo';
 import { CharacterAppearance, ClubIdentity, Resources, WeekInfo } from '../types/game';
 import { CharacterPortraitCanvas } from './CharacterPortraitCanvas';
 
@@ -27,8 +29,11 @@ interface TopHudProps {
   appearance: CharacterAppearance;
   weekInfo: WeekInfo;
   resources: Resources;
+  roomGridSize?: number;
+  photoCount?: number;
   soundEnabled: boolean;
   showGrid: boolean;
+  onOpenAlbum: () => void;
   onToggleSound: () => void;
   onToggleGrid: () => void;
   onLogout: () => void;
@@ -47,8 +52,11 @@ export const TopHud: React.FC<TopHudProps> = ({
   appearance,
   weekInfo,
   resources,
+  roomGridSize = 6,
+  photoCount = 0,
   soundEnabled,
   showGrid,
+  onOpenAlbum,
   onToggleSound,
   onToggleGrid,
   onLogout,
@@ -61,21 +69,25 @@ export const TopHud: React.FC<TopHudProps> = ({
   return (
     <header className="w-full shrink-0 bg-[#32211C] border-b-[3px] border-[#140D0B] px-2.5 sm:px-4 pt-2 pb-1.5 z-30">
       <div className="max-w-5xl mx-auto flex flex-col gap-1.5">
-        {/* Top Row: Character Pixel Portrait + Başkan Name + Club Title + Calendar + Utilities */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-2">
+        {/* Top Row: Marmara Pixel Logo + Character Pixel Portrait + Başkan Name + Club Title + Calendar + Utilities */}
+        <div className="flex items-center justify-between gap-1 sm:gap-2">
+          <div className="min-w-0 flex items-center gap-1.5 sm:gap-2">
+            <MarmaraPixelLogo
+              className="w-7 h-7 sm:w-9 sm:h-9 shrink-0"
+              title="Marmara Üniversitesi 1883"
+            />
             <CharacterPortraitCanvas
               appearance={appearance}
-              className="w-9 h-9 sm:w-10 sm:h-10"
+              className="w-7 h-7 sm:w-10 sm:h-10"
             />
             <div className="min-w-0 leading-tight">
               <h1
                 data-testid="hud-president-name"
-                className="text-[13px] sm:text-base font-bold text-[#FBF4E4] truncate"
+                className="text-[12px] sm:text-base font-bold text-[#FBF4E4] truncate"
               >
                 Başkan {presidentName}
               </h1>
-              <p className="text-[11px] sm:text-xs text-[#D5BE9E] truncate">
+              <p className="text-[10px] sm:text-xs text-[#D5BE9E] truncate">
                 {identity.clubName} · {identity.university}
               </p>
             </div>
@@ -94,17 +106,17 @@ export const TopHud: React.FC<TopHudProps> = ({
               }`}
             >
               {isFinal ? (
-                <PixelFinalCapIcon className="w-4 h-4 shrink-0" />
+                <PixelFinalCapIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               ) : isMidterm ? (
-                <PixelExamIcon className="w-4 h-4 shrink-0" />
+                <PixelExamIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               ) : (
-                <PixelCalendarIcon className="w-4 h-4 shrink-0" />
+                <PixelCalendarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               )}
               <div className="leading-none flex flex-col">
-                <span className="font-pixel text-xs sm:text-sm font-bold tabular-nums whitespace-nowrap">
+                <span className="font-pixel text-[11px] sm:text-sm font-bold tabular-nums whitespace-nowrap">
                   H.{weekInfo.week}/{weekInfo.totalWeeks}
                 </span>
-                <span className="text-[10px] text-[#F4D9A6] whitespace-nowrap">
+                <span className="text-[9px] sm:text-[10px] text-[#F4D9A6] whitespace-nowrap">
                   {weekInfo.specialLabel ? weekInfo.specialLabel : weekInfo.term}
                 </span>
               </div>
@@ -112,11 +124,32 @@ export const TopHud: React.FC<TopHudProps> = ({
 
             <button
               type="button"
+              onClick={onOpenAlbum}
+              data-testid="open-album-btn"
+              aria-label={`Hatıra Albümü (${photoCount} fotoğraf)`}
+              title={`Hatıra Albümü (${photoCount})`}
+              className="relative pixel-btn min-w-[32px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] px-1 sm:px-2 bg-[#4A332B] text-[#FBF4E4] flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <PixelCameraIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <span className="hidden md:inline text-xs font-bold">Albüm</span>
+              {photoCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 bg-[#F2B705] text-[#1A110F] border border-[#140D0B] font-pixel text-[10px] font-bold leading-none flex items-center justify-center tabular-nums">
+                  {photoCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleGrid}
-              aria-label={showGrid ? '6x6 ızgarayı gizle' : '6x6 ızgarayı göster'}
+              aria-label={
+                showGrid
+                  ? `${roomGridSize}x${roomGridSize} ızgarayı gizle`
+                  : `${roomGridSize}x${roomGridSize} ızgarayı göster`
+              }
               aria-pressed={showGrid}
-              title="6x6 Oda Izgarası"
-              className={`pixel-btn min-w-[34px] min-h-[36px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center cursor-pointer ${
+              title={`${roomGridSize}x${roomGridSize} Oda Izgarası`}
+              className={`pixel-btn min-w-[32px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center cursor-pointer ${
                 showGrid ? 'bg-[#245791]' : 'bg-[#4A332B]'
               }`}
             >
@@ -129,7 +162,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               aria-label={soundEnabled ? 'Sesi kapat' : 'Sesi aç'}
               aria-pressed={soundEnabled}
               title={soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}
-              className={`pixel-btn min-w-[34px] min-h-[36px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center cursor-pointer ${
+              className={`pixel-btn min-w-[32px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center cursor-pointer ${
                 soundEnabled ? 'bg-[#4A332B]' : 'bg-[#3A2420]'
               }`}
             >
@@ -142,7 +175,7 @@ export const TopHud: React.FC<TopHudProps> = ({
               data-testid="logout-btn"
               aria-label="Çıkış Yap"
               title="Çıkış Yap"
-              className="pixel-btn min-w-[34px] min-h-[36px] sm:min-h-[38px] px-1.5 sm:px-2.5 bg-[#6E2A22] text-[#FFF4ED] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="pixel-btn min-w-[32px] min-h-[34px] sm:min-h-[38px] px-1.5 sm:px-2.5 bg-[#6E2A22] text-[#FFF4ED] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <PixelLogoutIcon className="w-4 h-4 shrink-0" />
               <span className="hidden md:inline text-xs font-bold">Çıkış Yap</span>

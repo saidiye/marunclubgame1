@@ -44,6 +44,7 @@ export type StarterFurnitureId =
   | 'potted_plant';
 
 export type ShopItemId =
+  // Zemin Eşyaları (classic floor items)
   | 'office_chair'
   | 'gaming_chair'
   | 'meeting_table'
@@ -57,27 +58,57 @@ export type ShopItemId =
   | 'tea_samovar'
   | 'mini_fridge'
   | 'newton_cradle'
-  | 'physics_chalkboard'
   | 'schrodinger_box'
   | 'einstein_bust'
   | 'corner_cactus'
-  | 'disco_ball';
+  | 'disco_ball'
+  // Duvar Dekorları & Lambalar
+  | 'physics_chalkboard'
+  | 'einstein_portrait'
+  | 'newton_portrait'
+  | 'solar_system_poster'
+  | 'wall_sconce_lamp'
+  | 'corner_floor_lamp'
+  | 'desk_lamp_stand'
+  // Marmara Özel
+  | 'marmara_wall_banner'
+  | 'marmara_desk_flag'
+  | 'marmara_club_rug'
+  | 'marmara_mug_shelf'
+  | 'marmara_tshirt_stand'
+  // Yeni Yıl Temalı
+  | 'newyear_tree'
+  | 'newyear_string_lights'
+  | 'newyear_wreath'
+  | 'newyear_snowglobe'
+  | 'newyear_gift_boxes';
 
 export type FurnitureId = StarterFurnitureId | ShopItemId;
 
-export type ShopCategory = 'furniture' | 'tech' | 'refreshments' | 'accessories';
+export type ShopCategory = 'floor' | 'wall_lamps' | 'marmara' | 'newyear';
+
+export type ItemPlacementKind = 'floor' | 'wall';
 
 export interface ShopItemDefinition {
   id: ShopItemId;
   name: string;
   category: ShopCategory;
+  /** Whether this item mounts on the back walls or sits on the floor grid */
+  placementKind?: ItemPlacementKind;
   price: number;
   minScore: number;
+  /** Instant purchase bonus (0 under active-multiplier economy) */
   scoreBonus: number;
   reputationBonus: number;
+  /** Percentage bonus added to actively earned score when placed in the club room */
+  scoreMultiplierPct: number;
+  /** Percentage bonus added to actively earned reputation when placed in the club room */
+  reputationMultiplierPct: number;
   description: string;
   walkable?: boolean;
   isSeat?: boolean;
+  isRug?: boolean;
+  emitsWarmGlow?: boolean;
   quotes: string[];
 }
 
@@ -109,7 +140,7 @@ export interface WeeklyEvent {
   title: string;
   newsText: string;
   deltas: ResourceDelta;
-  tag: 'normal' | 'midterm' | 'final' | 'opening';
+  tag: 'normal' | 'midterm' | 'final' | 'opening' | 'warning';
 }
 
 export interface WeekHistoryEntry {
@@ -299,6 +330,7 @@ export interface CareerStats {
   proposalsAccepted: number;
   meetingsHeld: number;
   highRiskWins: number;
+  inactiveWeeks?: number;
 }
 
 export interface ActionResultPayload {
@@ -318,10 +350,62 @@ export interface ActionResultPayload {
   riskRollSummary?: string;
 }
 
+export type PhotoSceneType =
+  | 'selfie_club'
+  | 'conference_hall'
+  | 'garden_campus'
+  | 'marmara_sign'
+  | 'newyear_tree'
+  | 'telescope_night';
+
+export interface PhotoMemory {
+  id: string;
+  sceneType: PhotoSceneType;
+  title: string;
+  caption: string;
+  week: number;
+  termLabel: string;
+  sourceLabel: string;
+}
+
+export type ActivityReportTier = 'perfect' | 'decent' | 'flawed';
+
+export interface ActivityReportOutcome {
+  hits: number;
+  misses: number;
+  totalLines: number;
+  errorPercent: number;
+  tier: ActivityReportTier;
+  tierTitle: string;
+  stampText: string;
+  advisorComment: string;
+  deltas: ResourceDelta;
+  bonusScore: number;
+  bonusReputation: number;
+}
+
+export type StageSpeechTier = 'ovation' | 'applause' | 'mixed' | 'awkward';
+
+export interface StageSpeechOutcome {
+  hits: number;
+  totalRounds: number;
+  accuracyPercent: number;
+  tier: StageSpeechTier;
+  tierTitle: string;
+  audienceVerdict: string;
+  deltas: ResourceDelta;
+  bonusScore: number;
+  bonusReputation: number;
+}
+
 export interface GameState {
   phase: 'playing' | 'year_end';
   week: number;
   resources: Resources;
+  /** Scales weekly fixed room operating upkeep as future room upgrades unlock */
+  roomLevel?: number;
+  /** Scales weekly board refreshments upkeep as future executive board expands */
+  boardMemberCount?: number;
   furniture: FurnitureItem[];
   inventory: InventoryEntry[];
   purchasedItemIds: string[];
@@ -334,4 +418,7 @@ export interface GameState {
   usedMeetingIds: string[];
   stats: CareerStats;
   yearSummary: YearSummary | null;
+  /** Saved pixel-art Polaroid memories from club social events (defaults to [] for older saves) */
+  photoAlbum?: PhotoMemory[];
 }
+

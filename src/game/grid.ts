@@ -1,5 +1,6 @@
 import { GRID_SIZE } from '../data/clubConfig';
 import { FurnitureItem, GridCoord } from '../types/game';
+import { getBoardTableFootprint, getRoomGridSize } from './roomExpansion';
 
 export const ISO_TILE_W = 36;
 export const ISO_TILE_H = 18;
@@ -18,7 +19,7 @@ export function isWithinGrid(c: GridCoord, gridSize = GRID_SIZE): boolean {
 }
 
 /**
- * Projects a 6x6 grid tile center (col, row) to logical pixel coordinates
+ * Projects a grid tile top corner (col, row) to logical pixel coordinates
  * relative to the top diamond corner (originX, originY).
  */
 export function gridToIso(
@@ -36,7 +37,7 @@ export function gridToIso(
 }
 
 /**
- * Inverse projection from logical canvas coordinates to fractional grid coordinates.
+ * Inverse projection from logical canvas coordinates to integer grid coordinates.
  */
 export function isoToGrid(
   px: number,
@@ -57,14 +58,25 @@ export function isoToGrid(
 
 /**
  * Returns a Set of "col,row" keys that block character movement.
+ * Includes non-walkable floor furniture AND the central Executive Board Table (when roomLevel is provided or default).
  */
-export function buildBlockedTileSet(furniture: FurnitureItem[]): Set<string> {
+export function buildBlockedTileSet(
+  furniture: FurnitureItem[],
+  roomLevel?: number,
+  includeBoardTable = true
+): Set<string> {
   const blocked = new Set<string>();
   for (const item of furniture) {
+    if (item.placement !== 'floor') continue;
     if (!item.walkable) {
       for (const tile of item.footprint) {
         blocked.add(coordKey(tile));
       }
+    }
+  }
+  if (includeBoardTable) {
+    for (const tile of getBoardTableFootprint(roomLevel)) {
+      blocked.add(coordKey(tile));
     }
   }
   return blocked;
@@ -72,12 +84,14 @@ export function buildBlockedTileSet(furniture: FurnitureItem[]): Set<string> {
 
 export function getWalkableTiles(
   furniture: FurnitureItem[],
-  gridSize = GRID_SIZE
+  gridSize?: number,
+  roomLevel?: number
 ): GridCoord[] {
-  const blocked = buildBlockedTileSet(furniture);
+  const resolvedSize = gridSize ?? getRoomGridSize(roomLevel);
+  const blocked = buildBlockedTileSet(furniture, roomLevel, true);
   const walkable: GridCoord[] = [];
-  for (let col = 0; col < gridSize; col++) {
-    for (let row = 0; row < gridSize; row++) {
+  for (let col = 0; col < resolvedSize; col++) {
+    for (let row = 0; row < resolvedSize; row++) {
       if (!blocked.has(`${col},${row}`)) {
         walkable.push({ col, row });
       }
@@ -87,7 +101,7 @@ export function getWalkableTiles(
 }
 
 /**
- * Breadth-First Search shortest path on the 6x6 grid.
+ * Breadth-First Search shortest path on the room grid (6x6, 8x8, or 10x10).
  * Returns array of coordinates from the first step to target (excluding start).
  */
 export function findGridPath(

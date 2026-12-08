@@ -84,3 +84,49 @@ test('createRandomAppearance always picks valid hair and outfit styles', () => {
     assert.ok(outfitIds.has(a.outfitStyle));
   }
 });
+
+test('legacy save missing roomLevel/boardMemberCount hydrates safely and relocates furniture off central board table', () => {
+  const backend = createMockStorage();
+  const legacyProfile = {
+    usernameKey: 'eskiuye',
+    displayName: 'EskiUye',
+    pin: '1883',
+    appearance: DEFAULT_CHARACTER_APPEARANCE,
+    gameState: {
+      week: 6,
+      phase: 'playing',
+      resources: { score: 180, budget: 920, reputation: 62, energy: 80, maxEnergy: 100 },
+      furniture: [
+        {
+          instanceId: 'legacy_pouf',
+          id: 'club_pouf',
+          name: 'Kulüp Pufu',
+          placement: 'floor',
+          coord: { col: 2, row: 4 },
+          footprint: [{ col: 2, row: 4 }],
+          walkable: true,
+          editable: true,
+          quotes: ['Eski kayıt!'],
+        },
+      ],
+      inventory: [],
+      purchasedItemIds: ['club_pouf'],
+      history: [],
+      yearSummary: null,
+    },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  backend.setItem('marmara_fek_profiles_v1', JSON.stringify({ eskiuye: legacyProfile }));
+
+  const svc = new ClubStorageService(backend);
+  const auth = svc.authenticate('EskiUye', '1883');
+  assert.equal(auth.status, 'existing');
+  if (auth.status === 'existing') {
+    assert.equal(auth.profile.gameState.roomLevel, 1);
+    assert.equal(auth.profile.gameState.boardMemberCount, 2);
+    const pouf = auth.profile.gameState.furniture.find((f) => f.instanceId === 'legacy_pouf');
+    assert.ok(pouf, 'Legacy furniture must be preserved');
+    assert.notDeepEqual(pouf.coord, { col: 2, row: 4 }, 'Furniture must relocate off board table');
+  }
+});

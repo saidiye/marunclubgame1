@@ -2,6 +2,9 @@ import { ClubEventDef, EventRatingTier, PartnerProposalDef } from '../types/game
 
 /**
  * 12 club-hosted seminars, experiments, and workshops for Fizik Eğitim Kulübü.
+ * Balanced investment loop: Major events require meaningful upfront club budget,
+ * successful events earn a healthy sponsor profit to fund shop upgrades, while
+ * failed events still lose significant cash and reputation.
  */
 export const CLUB_EVENTS: ClubEventDef[] = [
   {
@@ -10,11 +13,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Söyleşi',
     description:
       '“Hem buradayım hem değilim” temalı, günlük hayattan örneklerle süslü yüksek enerjili kuantum akşamı.',
-    energyCost: 30,
-    budgetCost: 160,
-    baseScore: 52,
-    baseReputation: 7,
-    sponsorPotential: 140,
+    energyCost: 32,
+    budgetCost: 350,
+    baseScore: 36,
+    baseReputation: 4,
+    sponsorPotential: 620,
     isMajor: true,
   },
   {
@@ -23,11 +26,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Gözlem',
     description:
       'Göztepe çimlerinde termosta çay eşliğinde Ay kraterleri ve Jüpiter uyduları gözlemi.',
-    energyCost: 32,
-    budgetCost: 190,
-    baseScore: 58,
-    baseReputation: 8,
-    sponsorPotential: 160,
+    energyCost: 34,
+    budgetCost: 400,
+    baseScore: 40,
+    baseReputation: 5,
+    sponsorPotential: 700,
     isMajor: true,
   },
   {
@@ -36,11 +39,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Deney',
     description:
       'Dondurulmuş güller, süperiletken mıknatıs havalanması ve kampüsü saran duman bulutları!',
-    energyCost: 35,
-    budgetCost: 260,
-    baseScore: 72,
-    baseReputation: 10,
-    sponsorPotential: 220,
+    energyCost: 38,
+    budgetCost: 540,
+    baseScore: 52,
+    baseReputation: 6,
+    sponsorPotential: 940,
     isMajor: true,
   },
   {
@@ -50,10 +53,10 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     description:
       'Fizik öğretmenliği, yüksek lisans ve yurt dışı doktora yollarını hocalarla samimi sohbetle keşfet.',
     energyCost: 24,
-    budgetCost: 95,
-    baseScore: 38,
-    baseReputation: 6,
-    sponsorPotential: 90,
+    budgetCost: 160,
+    baseScore: 22,
+    baseReputation: 3,
+    sponsorPotential: 310,
     isMajor: false,
   },
   {
@@ -63,10 +66,10 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     description:
       'Interstellar ve Tenet sahnelerini tahtada kara delik denklemleriyle masaya yatırıyoruz!',
     energyCost: 22,
-    budgetCost: 80,
-    baseScore: 35,
-    baseReputation: 5,
-    sponsorPotential: 80,
+    budgetCost: 140,
+    baseScore: 20,
+    baseReputation: 2,
+    sponsorPotential: 280,
     isMajor: false,
   },
   {
@@ -76,10 +79,10 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     description:
       'Lise öğrencileri ve öğretmen adaylarıyla bol makaralı, sürtünmesiz düzlemli problem maratonu.',
     energyCost: 26,
-    budgetCost: 110,
-    baseScore: 44,
-    baseReputation: 6,
-    sponsorPotential: 110,
+    budgetCost: 190,
+    baseScore: 26,
+    baseReputation: 3,
+    sponsorPotential: 360,
     isMajor: false,
   },
   {
@@ -88,11 +91,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Seminer',
     description:
       'Cenevre’deki Türk araştırmacıyla canlı yayın bağlantısı ve Büyük Hadron Çarpıştırıcısı soru-cevap oturumu.',
-    energyCost: 34,
-    budgetCost: 220,
-    baseScore: 68,
-    baseReputation: 10,
-    sponsorPotential: 210,
+    energyCost: 36,
+    budgetCost: 460,
+    baseScore: 48,
+    baseReputation: 6,
+    sponsorPotential: 820,
     isMajor: true,
   },
   {
@@ -101,11 +104,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Deney',
     description:
       'Müzik ritmine göre kıvılcım çakan mini Tesla bobiniyle elektromanyetizmayı unutulmaz kıl!',
-    energyCost: 34,
-    budgetCost: 240,
-    baseScore: 66,
-    baseReputation: 9,
-    sponsorPotential: 200,
+    energyCost: 36,
+    budgetCost: 500,
+    baseScore: 46,
+    baseReputation: 5,
+    sponsorPotential: 880,
     isMajor: true,
   },
   {
@@ -115,10 +118,10 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     description:
       'Mercekler, prizmalar ve karton gölge çubuklarıyla kendi taşınabilir güneş saatini tasarla.',
     energyCost: 22,
-    budgetCost: 100,
-    baseScore: 36,
-    baseReputation: 5,
-    sponsorPotential: 95,
+    budgetCost: 170,
+    baseScore: 21,
+    baseReputation: 3,
+    sponsorPotential: 325,
     isMajor: false,
   },
   {
@@ -127,11 +130,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Seminer',
     description:
       'Zaman genişlemesi, olay ufku ve kütleçekim dalgaları üzerine dopdolu bir amfi buluşması.',
-    energyCost: 28,
-    budgetCost: 150,
-    baseScore: 50,
-    baseReputation: 7,
-    sponsorPotential: 145,
+    energyCost: 30,
+    budgetCost: 320,
+    baseScore: 34,
+    baseReputation: 4,
+    sponsorPotential: 580,
     isMajor: true,
   },
   {
@@ -140,11 +143,11 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     category: 'Atölye',
     description:
       'Ev malzemeleriyle sınıf içi deney seti tasarlayıp öğretmenlik pratiğine renk kat!',
-    energyCost: 25,
-    budgetCost: 120,
-    baseScore: 42,
-    baseReputation: 6,
-    sponsorPotential: 120,
+    energyCost: 24,
+    budgetCost: 200,
+    baseScore: 25,
+    baseReputation: 3,
+    sponsorPotential: 375,
     isMajor: false,
   },
   {
@@ -154,10 +157,10 @@ export const CLUB_EVENTS: ClubEventDef[] = [
     description:
       '4’erli takımlarla hızlı butonlu, bol kahkahalı ve kitap ödüllü genel bilim yarışması.',
     energyCost: 26,
-    budgetCost: 135,
-    baseScore: 48,
-    baseReputation: 7,
-    sponsorPotential: 150,
+    budgetCost: 230,
+    baseScore: 29,
+    baseReputation: 4,
+    sponsorPotential: 430,
     isMajor: false,
   },
 ];
@@ -219,21 +222,22 @@ export const STUDENT_COMMENTS_BY_TIER: Record<
   underwhelming: [
     {
       author: 'Tuna (Sosyoloji 2. Sınıf)',
-      text: 'Herkes kütüphanede sınav çalışıyordu galiba, 11 kişiydik ama semaver bayağı iyiydi.',
+      text: 'Salon bomboştu ve mikrofon sürekli koptu; bu organizasyon kulübün adına pek yakışmadı.',
     },
     {
       author: 'Nisa (Fizik Öğrt. 4. Sınıf)',
-      text: 'Duyuruyu son gün gördük, salon biraz tenhaydı ama emeklerinize sağlık yine de!',
+      text: 'Duyuru zayıftı, bütçe boşa gitmiş gibi duruyordu. Daha iyi hazırlanmak şart!',
     },
     {
       author: 'Arda (Biyoloji 3. Sınıf)',
-      text: 'Mikrofon iki kere cızırdadı, kalabalık da azdı... Bir sonraki haftaya rövanş isteriz!',
+      text: 'Beklentimiz büyüktü ama yarım saat geç başladı ve salon dağıldı — kötü geçti.',
     },
   ],
 };
 
 /**
  * 12 joint event proposals from other Marmara Üniversitesi student clubs.
+ * Shared expenses + joint sponsors make partnerships genuinely worthwhile for growing the club treasury.
  */
 export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
   {
@@ -243,11 +247,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Teleskoplar onlardan, optik anlatım ve sıcak çay bizden! Kampüs tepesinde ortak gözlem yapalım.',
     energyCost: 24,
-    budgetCost: 110,
-    rewardScore: 54,
-    rewardReputation: 7,
-    rewardBudget: 70,
-    acceptNote: 'İki kulübün üyeleri çimlerde birleşti; gökyüzü ve dostluk şahaneydi!',
+    budgetCost: 130,
+    rewardScore: 30,
+    rewardReputation: 3,
+    rewardBudget: 240,
+    acceptNote: 'İki kulübün üyeleri çimlerde birleşti; ortak sponsor katkısı kasayı sevindirdi!',
     rejectNote: 'Nazikçe teşekkür edip başka bir aya sözleştiniz.',
   },
   {
@@ -257,11 +261,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Arduino ivmeölçer ve mesafe sensörleriyle serbest düşme verisi toplayan takımlar yarışsın.',
     energyCost: 28,
-    budgetCost: 130,
-    rewardScore: 62,
-    rewardReputation: 8,
-    rewardBudget: 120,
-    acceptNote: 'Mühendislik ve fizikçiler harika uyum yakaladı, jüriden tam not aldınız!',
+    budgetCost: 170,
+    rewardScore: 36,
+    rewardReputation: 4,
+    rewardBudget: 330,
+    acceptNote: 'Mühendislik ve fizikçiler harika uyum yakaladı, teknoloji sponsoru destek bıraktı!',
     rejectNote: 'Bu hafta program dolu olduğu için teklifi kibarca ertelediniz.',
   },
   {
@@ -271,11 +275,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Onlar perde ve ses sistemini kuruyor; film sonunda biz “Bu sahne fiziksel olarak mümkün mü?” söyleşisi yapıyoruz.',
     energyCost: 20,
-    budgetCost: 75,
-    rewardScore: 44,
-    rewardReputation: 6,
-    rewardBudget: 50,
-    acceptNote: 'Mısır kokusu eşliğinde görelilik tartıştınız; salon kahkahalarla doldu!',
+    budgetCost: 100,
+    rewardScore: 24,
+    rewardReputation: 3,
+    rewardBudget: 195,
+    acceptNote: 'Mısır kokusu eşliğinde görelilik tartıştınız; bilet katkıları kasaya geçti!',
     rejectNote: 'Sinema ekibine iyi gösterimler dileyip pas geçtiniz.',
   },
   {
@@ -285,10 +289,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Karanlık odada lazer kırınımı ve prizma renklerini fotoğraflayıp fakülte koridorunda sergileyelim.',
     energyCost: 22,
-    budgetCost: 90,
-    rewardScore: 48,
-    rewardReputation: 7,
-    acceptNote: 'Gökkuşağı kırınım kareleri koridorda herkesin dikkatini çekti!',
+    budgetCost: 120,
+    rewardScore: 27,
+    rewardReputation: 3,
+    rewardBudget: 215,
+    acceptNote: 'Gökkuşağı kırınım kartpostalları koridorda kapışıldı!',
     rejectNote: 'Sergi fikrini not alıp bir sonraki döneme bıraktınız.',
   },
   {
@@ -298,10 +303,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Bilim tarihinden esprili bir 20 dakikalık skeç sahneleyelim; fizik danışmanlığı sizden olsun!',
     energyCost: 22,
-    budgetCost: 60,
-    rewardScore: 46,
-    rewardReputation: 7,
-    acceptNote: '“Yine de dönüyor!” repliğinde bütün salon ayakta alkışladı!',
+    budgetCost: 90,
+    rewardScore: 25,
+    rewardReputation: 3,
+    rewardBudget: 175,
+    acceptNote: '“Yine de dönüyor!” repliğinde bütün salon ayakta alkışladı, çıkışta bağış toplandı!',
     rejectNote: 'Tiyatro ekibine prömiyerde başarılar dileyip reddettiniz.',
   },
   {
@@ -310,11 +316,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     title: 'Ses Dalgaları & Akustik Konser Atölyesi',
     description:
       'Gitar telleri ve rezonans borularıyla müziğin arkasındaki frekans matematiğini canlı çalarak anlatalım.',
-    energyCost: 25,
-    budgetCost: 95,
-    rewardScore: 52,
-    rewardReputation: 7,
-    rewardBudget: 60,
+    energyCost: 24,
+    budgetCost: 130,
+    rewardScore: 29,
+    rewardReputation: 3,
+    rewardBudget: 245,
     acceptNote: 'Osiloskop ekranında canlı akorları gören öğrenciler bayıldı!',
     rejectNote: 'Akustik buluşmayı başka haftaya bırakıp teklifi kapattınız.',
   },
@@ -325,11 +331,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Atık karton ve güneş panelleriyle en hızlı mini aracı tasarlayan takımlara ödül verelim.',
     energyCost: 26,
-    budgetCost: 115,
-    rewardScore: 56,
-    rewardReputation: 8,
-    rewardBudget: 100,
-    acceptNote: 'Güneşli havada mini araçlar kampüs yolunda kapıştı, yerel basına bile çıktınız!',
+    budgetCost: 150,
+    rewardScore: 32,
+    rewardReputation: 4,
+    rewardBudget: 295,
+    acceptNote: 'Güneşli havada mini araçlar kapıştı, sürdürülebilirlik sponsoru katkı bıraktı!',
     rejectNote: 'Çevre kulübüne bol şans dileyip bu hafta pas geçtiniz.',
   },
   {
@@ -339,10 +345,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       '“Fizikçiler mi pi’yi 3 alır, matematikçiler mi fazla teorik?” dostluk temalı eğlenceli bilgi yarışı.',
     energyCost: 20,
-    budgetCost: 70,
-    rewardScore: 45,
-    rewardReputation: 6,
-    acceptNote: 'Pi = 3 şakaları havada uçuştu, iki bölüm yıllar sonra kenetlendi!',
+    budgetCost: 95,
+    rewardScore: 25,
+    rewardReputation: 3,
+    rewardBudget: 185,
+    acceptNote: 'Pi = 3 şakaları havada uçuştu, ortak kermes kasayı rahatlattı!',
     rejectNote: 'Matematikçilere selam gönderip düelloyu ertelediniz.',
   },
   {
@@ -352,10 +359,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Taşların süperpozisyon kurallarıyla oynandığı eğlenceli bir hızlı satranç akşamı düzenleyelim.',
     energyCost: 18,
-    budgetCost: 55,
-    rewardScore: 40,
-    rewardReputation: 5,
-    acceptNote: 'Hem at hem fil olan taşlar herkesin beynini yaktı ama kahkaha hiç dinmedi!',
+    budgetCost: 80,
+    rewardScore: 22,
+    rewardReputation: 2,
+    rewardBudget: 165,
+    acceptNote: 'Turnuva katılım destekleri iki kulübün de bütçesine ilaç gibi geldi!',
     rejectNote: 'Bu hafta turnuva için vakit bulamadığınızı ilettiniz.',
   },
   {
@@ -365,11 +373,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Fizik deneylerini telefona taşıyacak girişim fikirleri için ortak mentorluk masası kuralım.',
     energyCost: 26,
-    budgetCost: 100,
-    rewardScore: 55,
-    rewardReputation: 6,
-    rewardBudget: 160,
-    acceptNote: 'Sponsor melek yatırımcılar kulüp kasanıza güzel bir etkinlik katkısı bıraktı!',
+    budgetCost: 150,
+    rewardScore: 31,
+    rewardReputation: 3,
+    rewardBudget: 350,
+    acceptNote: 'Sponsor melek yatırımcılar kulüp kasanıza güçlü bir etkinlik katkısı bıraktı!',
     rejectNote: 'Pitch maratonunu şimdilik pas geçtiniz.',
   },
   {
@@ -379,10 +387,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Doğa yürüyüşünde barometreyle irtifa ölçüp termodinamik pikniği yapalım!',
     energyCost: 28,
-    budgetCost: 85,
-    rewardScore: 50,
-    rewardReputation: 7,
-    acceptNote: 'Zirvede açık hava basıncını ölçtükten sonra sucuk-ekmek gibi giden sandviçler harikaydı!',
+    budgetCost: 120,
+    rewardScore: 28,
+    rewardReputation: 3,
+    rewardBudget: 220,
+    acceptNote: 'Zirvede açık hava basıncını ölçtükten sonra ortak gezi geliri bütçeye aktarıldı!',
     rejectNote: 'Yürüyüş ekibine iyi parkurlar dileyip odada kaldınız.',
   },
   {
@@ -392,10 +401,11 @@ export const PARTNER_CLUB_PROPOSALS: PartnerProposalDef[] = [
     description:
       'Bilim kurgu klasikleri üzerinden fizik yasaları, yapay zekâ ve etik üzerine keyifli bir okuma grubu.',
     energyCost: 18,
-    budgetCost: 50,
-    rewardScore: 39,
-    rewardReputation: 6,
-    acceptNote: 'Çay bardakları tükenene kadar Vakıf serisi ve termodinamik konuşuldu!',
+    budgetCost: 85,
+    rewardScore: 22,
+    rewardReputation: 3,
+    rewardBudget: 170,
+    acceptNote: 'Kitabevi sponsorluğuyla hem keyifli söyleşi oldu hem kasa kazandı!',
     rejectNote: 'Okuma listesini kaydedip bu haftaki buluşmaya katılmadınız.',
   },
 ];

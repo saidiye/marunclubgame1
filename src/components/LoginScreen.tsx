@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_CLUB_IDENTITY } from '../data/clubConfig';
-import { PixelAtomIcon, PixelSoundIcon } from '../pixel/HudIcons';
+import { PixelSoundIcon } from '../pixel/HudIcons';
+import { MarmaraPixelLogo } from '../pixel/MarmaraLogo';
 import { AuthOutcome, storageService } from '../services/storageService';
 import { soundFX } from '../utils/sound';
 
@@ -169,8 +170,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <div className="w-full max-w-[440px] flex flex-col items-center gap-4">
           {/* Pixel-Art Marmara Physics Club Title Emblem */}
           <div className="text-center flex flex-col items-center gap-2">
-            <div className="pixel-box bg-[#1D4E89] px-4 py-2.5 flex items-center gap-3">
-              <PixelAtomIcon className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+            <div className="pixel-box bg-[#1D4E89] px-3.5 py-2.5 flex items-center gap-3">
+              <MarmaraPixelLogo className="w-11 h-11 sm:w-12 sm:h-12 shrink-0" />
               <div className="text-left leading-tight">
                 <p className="text-[11px] sm:text-xs font-bold text-[#F2B705] tracking-wide">
                   {DEFAULT_CLUB_IDENTITY.university}

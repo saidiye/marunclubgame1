@@ -16,6 +16,8 @@ import {
   RankedLeaderboardEntry,
   rankLeaderboardEntries,
 } from '../game/leaderboardLogic';
+import { getRoomTierConfig, normalizeRoomLevel } from '../game/roomExpansion';
+import { relocateFurnitureOffBoardTable } from '../game/shopLogic';
 import { createInitialCareerStats, generateWeeklyBoard } from '../game/stage4Logic';
 import { CharacterAppearance, GameState, UserProfile } from '../types/game';
 
@@ -157,12 +159,16 @@ export class ClubStorageService {
 
   private hydrateProfile(profile: UserProfile): UserProfile {
     const gs = profile.gameState;
-    const hydratedFurniture = (gs.furniture ?? []).map((item, idx) => ({
+    const roomLevel = normalizeRoomLevel(gs.roomLevel);
+    const tierCfg = getRoomTierConfig(roomLevel);
+
+    const rawFurniture = (gs.furniture ?? []).map((item, idx) => ({
       ...item,
       instanceId: item.instanceId ?? `legacy_${item.id}_${idx}`,
       editable:
         item.editable !== undefined ? item.editable : item.placement === 'floor',
     }));
+    const hydratedFurniture = relocateFurnitureOffBoardTable(rawFurniture, roomLevel);
 
     const fallbackBoard =
       gs.weeklyBoard && Array.isArray(gs.weeklyBoard.tasks)
@@ -173,6 +179,9 @@ export class ClubStorageService {
       ...profile,
       gameState: {
         ...gs,
+        roomLevel,
+        boardMemberCount: tierCfg.boardMemberCount,
+        lastEvent: gs.lastEvent ?? createInitialGameState().lastEvent,
         furniture: hydratedFurniture,
         inventory: Array.isArray(gs.inventory) ? gs.inventory : [],
         purchasedItemIds: Array.isArray(gs.purchasedItemIds) ? gs.purchasedItemIds : [],
@@ -189,6 +198,7 @@ export class ClubStorageService {
         stats: gs.stats
           ? { ...createInitialCareerStats(), ...gs.stats }
           : createInitialCareerStats(),
+        photoAlbum: Array.isArray(gs.photoAlbum) ? gs.photoAlbum : [],
       },
     };
   }

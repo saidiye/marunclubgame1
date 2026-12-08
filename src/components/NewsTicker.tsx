@@ -5,9 +5,16 @@ interface NewsTickerProps {
   week: number;
   event: WeeklyEvent;
   lastDeltas: ResourceDelta;
+  weeklyUpkeep: number;
 }
 
-export const NewsTicker: React.FC<NewsTickerProps> = ({ week, event, lastDeltas }) => {
+export const NewsTicker: React.FC<NewsTickerProps> = ({
+  week,
+  event,
+  lastDeltas,
+  weeklyUpkeep,
+}) => {
+  const isWarning = event.tag === 'warning';
   const deltaParts: Array<{ text: string; tone: string }> = [];
   if (lastDeltas.score) {
     deltaParts.push({
@@ -34,23 +41,35 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ week, event, lastDeltas 
       data-testid="weekly-news-banner"
       className="w-full shrink-0 px-2.5 sm:px-4 pb-1.5 z-20"
     >
-      <div className="max-w-5xl mx-auto bg-[#362520] border-2 border-[#140D0B] px-3 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 shadow-[0_3px_0_#140D0B]">
+      <div
+        className={`max-w-5xl mx-auto border-2 px-3 py-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 shadow-[0_3px_0_#140D0B] ${
+          isWarning
+            ? 'bg-[#5E1E18] border-[#FF8A7A]'
+            : 'bg-[#362520] border-[#140D0B]'
+        }`}
+      >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#F2B705]">
-            <span className="shrink-0">Hafta {week} Haberi</span>
+          <div className="flex items-center gap-2 text-xs font-bold flex-wrap">
+            <span className={`shrink-0 ${isWarning ? 'text-[#FFE8A3]' : 'text-[#F2B705]'}`}>
+              Hafta {week} {isWarning ? 'Uyarısı' : 'Haberi'}
+            </span>
             <span aria-hidden="true" className="text-[#9E8068]">
               ·
             </span>
             <span className="text-[#FBF4E4] truncate">{event.title}</span>
           </div>
-          <p className="text-xs sm:text-[13px] text-[#E6D4B8] leading-snug line-clamp-2 sm:line-clamp-1">
+          <p
+            className={`text-xs sm:text-[13px] leading-snug line-clamp-2 sm:line-clamp-1 ${
+              isWarning ? 'text-[#FFE8E4] font-medium' : 'text-[#E6D4B8]'
+            }`}
+          >
             {event.newsText}
           </p>
         </div>
 
-        {deltaParts.length > 0 && (
-          <div className="flex items-center gap-2 shrink-0 text-[11px] sm:text-xs font-bold tabular-nums">
-            {deltaParts.map((part, idx) => (
+        <div className="flex items-center gap-2 shrink-0 text-[11px] sm:text-xs font-bold tabular-nums flex-wrap">
+          {deltaParts.length > 0 ? (
+            deltaParts.map((part, idx) => (
               <React.Fragment key={part.text}>
                 {idx > 0 && (
                   <span aria-hidden="true" className="text-[#785C4B]">
@@ -59,9 +78,16 @@ export const NewsTicker: React.FC<NewsTickerProps> = ({ week, event, lastDeltas 
                 )}
                 <span className={part.tone}>{part.text}</span>
               </React.Fragment>
-            ))}
-          </div>
-        )}
+            ))
+          ) : (
+            <span
+              data-testid="weekly-upkeep-label"
+              className="text-[#DFC8A6] bg-[#261915] border border-[#140D0B] px-2 py-0.5"
+            >
+              Sabit Gider: -{weeklyUpkeep}₺/hf
+            </span>
+          )}
+        </div>
       </div>
     </section>
   );

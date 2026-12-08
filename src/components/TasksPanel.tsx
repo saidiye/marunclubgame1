@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CLUB_EVENTS, PARTNER_PROPOSAL_BY_ID } from '../data/eventsData';
 import { SECRETARIAT_TASK_BY_ID } from '../data/tasksData';
 import { isExamWeek } from '../game/calendar';
+import { computeRoomMultipliers } from '../game/economy';
 import { getPendingBadges, getRoomQualityBonus } from '../game/stage4Logic';
 import {
   PixelCoinIcon,
@@ -39,6 +40,7 @@ export const TasksPanel: React.FC<TasksPanelProps> = ({
   const badges = getPendingBadges(game);
   const examWeek = isExamWeek(game.week);
   const roomQuality = getRoomQualityBonus(game.furniture);
+  const roomMultipliers = computeRoomMultipliers(game.furniture);
 
   const subTabs: Array<{
     id: TasksSubTab;
@@ -89,11 +91,18 @@ export const TasksPanel: React.FC<TasksPanelProps> = ({
                 Hafta {game.week} gündemi · Acil evrakları bitir, etkinlik düzenle, ortaklık kur
               </p>
             </div>
-            <div className="hidden sm:flex items-center gap-2 text-xs font-bold bg-[#231917] border-2 border-[#140D0B] px-2.5 py-1">
-              <PixelEnergyIcon className="w-4 h-4 shrink-0" />
-              <span className="text-[#7DD3FC] tabular-nums">
-                {game.resources.energy}/{game.resources.maxEnergy}
-              </span>
+            <div className="hidden sm:flex items-center gap-2 text-xs font-bold">
+              {roomMultipliers.scoreMultiplierPct > 0 && (
+                <div className="bg-[#231917] border-2 border-[#140D0B] px-2.5 py-1 text-[#F2B705] tabular-nums">
+                  Oda: +%{roomMultipliers.scoreMultiplierPct} Skor · +%{roomMultipliers.reputationMultiplierPct} İtibar
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 bg-[#231917] border-2 border-[#140D0B] px-2.5 py-1">
+                <PixelEnergyIcon className="w-4 h-4 shrink-0" />
+                <span className="text-[#7DD3FC] tabular-nums">
+                  {game.resources.energy}/{game.resources.maxEnergy}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -272,12 +281,15 @@ export const TasksPanel: React.FC<TasksPanelProps> = ({
             <div className="flex flex-col gap-2.5" data-testid="events-list">
               {/* Quality & Exam Risk Context Bar */}
               <div className="pixel-box bg-[#2C1E19] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-3 flex-wrap text-xs">
+                <div className="flex items-center gap-2.5 flex-wrap text-xs">
                   <span className="font-bold text-[#F2B705]">
-                    Oda Kalitesi Bonusu: +{roomQuality.likeabilityBonus}% Beğeni
+                    Oda Bonusu: +{roomQuality.likeabilityBonus}% Beğeni
+                  </span>
+                  <span className="font-bold text-[#7DD3FC]">
+                    Aktif Çarpan: +%{roomMultipliers.scoreMultiplierPct} Skor · +%{roomMultipliers.reputationMultiplierPct} İtibar
                   </span>
                   <span className="text-[#C8B294]">
-                    ({roomQuality.placedShopItems} dekoratif eşya · İtibar: %{game.resources.reputation})
+                    (İtibar: %{game.resources.reputation})
                   </span>
                 </div>
                 {examWeek && (
@@ -342,9 +354,11 @@ export const TasksPanel: React.FC<TasksPanelProps> = ({
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-2 border-t-2 border-[#231713]">
-                        <div className="text-[11px] sm:text-xs font-bold tabular-nums flex items-center gap-2.5">
+                        <div className="text-[11px] sm:text-xs font-bold tabular-nums flex items-center gap-2.5 flex-wrap">
                           <span className="text-[#7DD3FC]">-{ev.energyCost} Enerji</span>
-                          <span className="text-[#FF8A7A]">-{ev.budgetCost}₺</span>
+                          <span className={lowBudget ? 'text-[#FF6B5A]' : 'text-[#FF8A7A]'}>
+                            Ön Bütçe: -{ev.budgetCost}₺
+                          </span>
                         </div>
 
                         <button

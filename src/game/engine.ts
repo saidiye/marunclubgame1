@@ -23,6 +23,14 @@ import {
   SPRING_MIDTERM_WEEK,
 } from './calendar';
 import {
+  calculateWeeklyUpkeep,
+  DEFAULT_BOARD_MEMBER_COUNT,
+  DEFAULT_ROOM_LEVEL,
+  INACTIVITY_REPUTATION_PENALTY,
+  UNPAID_UPKEEP_REPUTATION_PENALTY,
+  wasWeekActive,
+} from './economy';
+import {
   computePresidentArchetype,
   createInitialCareerStats,
   generateWeeklyBoard,
@@ -32,7 +40,7 @@ import {
 export function clampResources(res: Resources): Resources {
   return {
     score: Math.max(0, Math.round(res.score)),
-    budget: Math.round(res.budget), // Club budget can dip temporarily or stay >= 0; clamp to 0 floor for friendly sim
+    budget: Math.max(0, Math.round(res.budget)),
     reputation: Math.max(0, Math.min(100, Math.round(res.reputation))),
     energy: Math.max(0, Math.min(res.maxEnergy, Math.round(res.energy))),
     maxEnergy: res.maxEnergy,
@@ -60,6 +68,8 @@ export function createInitialGameState(rng: () => number = Math.random): GameSta
     phase: 'playing',
     week: 1,
     resources: { ...INITIAL_RESOURCES },
+    roomLevel: DEFAULT_ROOM_LEVEL,
+    boardMemberCount: DEFAULT_BOARD_MEMBER_COUNT,
     furniture: STARTER_FURNITURE.map((item) => ({
       ...item,
       coord: { ...item.coord },
@@ -77,6 +87,7 @@ export function createInitialGameState(rng: () => number = Math.random): GameSta
     usedMeetingIds: initialBoard.nextUsedMeetingIds,
     stats: createInitialCareerStats(),
     yearSummary: null,
+    photoAlbum: [],
   };
 }
 
@@ -114,23 +125,23 @@ export function computeYearEndReport(
   let grade: YearGrade = 'C';
   let gradeTitle = 'Azimli Başlangıç Kulübü';
   let gradeComment =
-    'Odanın ışıkları hiç sönmedi, ilk yılın tecrübesi seneye büyük başarı getirecek!';
+    'Odanın ışıkları hiç sönmedi, ilk yılın tecrübesi seneye daha planlı bir dönem getirecek!';
 
-  if (composite >= 1150) {
+  if (composite >= 1050) {
     grade = 'S';
     gradeTitle = 'Göztepe’nin Efsane Kulübü!';
     gradeComment =
-      'Rektörlükten kantin çaycısına kadar herkes sizin kulübü konuşuyor. Tarihi bir dönem!';
-  } else if (composite >= 950) {
+      'Rektörlükten kantin çaycısına kadar herkes Fizik Eğitim Kulübü’nü konuşuyor. Tarihi bir dönem!';
+  } else if (composite >= 820) {
     grade = 'A';
     gradeTitle = 'Kampüsün Yıldız Kulübü';
     gradeComment =
       'Vize-final demeden harika işler çıkardınız; gelecek yıl üye kuyruğu kapıdan taşacak!';
-  } else if (composite >= 780) {
+  } else if (composite >= 600) {
     grade = 'B';
     gradeTitle = 'İstikrarlı & Sevilen Kulüp';
     gradeComment =
-      'Kasayı dengede tutup samimi bir topluluk kurdunuz. Bir sonraki yıl kupaya oynarsınız!';
+      'Kasayı dengede tutup samimi bir topluluk kurdunuz. Bir sonraki yıl zirveye oynarsınız!';
   }
 
   let bestWeek: WeekHistoryEntry | null = null;
@@ -169,12 +180,21 @@ export interface AdvanceWeekResult {
   appliedDeltas: ResourceDelta;
   energyRefilled: number;
   missedUrgentCount: number;
+  urgentRepPenalty: number;
+  wasInactive: boolean;
+  inactivityPenalty: number;
+  upkeepCost: number;
+  unpaidUpkeepPenalty: number;
+  inactivityWarning: string | null;
 }
 
 /**
  * Pure transition for clicking "Haftayı Bitir / Sonraki Hafta".
- * Applies unfinished urgent task reputation penalties, refreshes Stage 4 weekly board,
- * and on Week 30 completes the academic year and computes the Year-End Report.
+ * - Grants 0 passive score and 0 passive reputation (closing the week-skip exploit).
+ * - Deducts dynamic weekly fixed club room & board refreshments upkeep.
+ * - Penalizes empty weeks ("Kulüp bu hafta hiç faaliyet göstermedi!") and stacks extra
+ *   reputation penalties for any unfinished urgent secretariat tasks.
+ * - Refills energy and refreshes the new week's tasks, partner proposals, and board meeting.
  */
 export function advanceWeek(
   state: GameState,
@@ -187,29 +207,85 @@ export function advanceWeek(
       appliedDeltas: {},
       energyRefilled: 0,
       missedUrgentCount: 0,
+      urgentRepPenalty: 0,
+      wasInactive: false,
+      inactivityPenalty: 0,
+      upkeepCost: 0,
+      unpaidUpkeepPenalty: 0,
+      inactivityWarning: null,
     };
   }
 
+  const activeThisWeek = wasWeekActive(state.weeklyBoard);
+  const wasInactive = !activeThisWeek;
+  const inactivityPenalty = wasInactive ? INACTIVITY_REPUTATION_PENALTY : 0;
+
   const urgentPenalty = getMissedUrgentTasksPenalty(state.weeklyBoard);
+  const upkeep = calculateWeeklyUpkeep({
+    roomLevel: state.roomLevel,
+    boardMemberCount: state.boardMemberCount,
+  });
+  const unpaidUpkeepPenalty =
+    state.resources.budget < upkeep.totalUpkeep ? UNPAID_UPKEEP_REPUTATION_PENALTY : 0;
+
+  const totalRepPenalty =
+    inactivityPenalty + urgentPenalty.reputationPenalty + unpaidUpkeepPenalty;
+
+  const combinedDeltas: ResourceDelta = {
+    score: 0,
+    budget: -upkeep.totalUpkeep,
+    reputation: totalRepPenalty > 0 ? -totalRepPenalty : 0,
+  };
+
   const nextStats: CareerStats = {
     ...state.stats,
     urgentMissed: state.stats.urgentMissed + urgentPenalty.missedCount,
+    inactiveWeeks: (state.stats.inactiveWeeks ?? 0) + (wasInactive ? 1 : 0),
   };
+
+  const energyRefilled = state.resources.maxEnergy - state.resources.energy;
+  const updatedResources = applyResourceDeltas(state.resources, combinedDeltas, true);
+
+  const penaltyNotes: string[] = [];
+  if (wasInactive) {
+    penaltyNotes.push(`Boş hafta cezası: -${inactivityPenalty}% İtibar`);
+  }
+  if (urgentPenalty.missedCount > 0) {
+    penaltyNotes.push(
+      `${urgentPenalty.missedCount} acil görev yapılmadı: -${urgentPenalty.reputationPenalty}% İtibar`
+    );
+  }
+  if (unpaidUpkeepPenalty > 0) {
+    penaltyNotes.push(`Sabit gider karşılanamadı: -${unpaidUpkeepPenalty}% İtibar`);
+  }
+
+  const inactivityWarning = wasInactive
+    ? `Kulüp bu hafta hiç faaliyet göstermedi! ${penaltyNotes.join(' · ')} · Haftalık gider: -${upkeep.totalUpkeep}₺`
+    : null;
 
   // Completing Week 30 transitions to Year-End Report
   if (state.week >= TOTAL_ACADEMIC_WEEKS) {
-    const finalEvent = pickWeeklyEvent(SPRING_FINAL_WEEK, state.usedEventIds, rng);
-    const finalDeltas: ResourceDelta = {
-      score: finalEvent.deltas.score ?? 0,
-      budget: finalEvent.deltas.budget ?? 0,
-      reputation: (finalEvent.deltas.reputation ?? 0) - urgentPenalty.reputationPenalty,
-    };
-    const updatedResources = applyResourceDeltas(state.resources, finalDeltas, true);
+    const rawFinalEvent = pickWeeklyEvent(SPRING_FINAL_WEEK, state.usedEventIds, rng);
+    const finalEvent: WeeklyEvent = wasInactive
+      ? {
+          ...rawFinalEvent,
+          tag: 'warning',
+          title: 'Kulüp bu hafta hiç faaliyet göstermedi!',
+          newsText: `${penaltyNotes.join(' · ')} · Haftalık gider: -${upkeep.totalUpkeep}₺. Akademik yıl tamamlandı!`,
+        }
+      : {
+          ...rawFinalEvent,
+          newsText:
+            penaltyNotes.length > 0
+              ? `${rawFinalEvent.newsText} (${penaltyNotes.join(' · ')} · Gider: -${upkeep.totalUpkeep}₺)`
+              : `${rawFinalEvent.newsText} (Haftalık gider: -${upkeep.totalUpkeep}₺)`,
+        };
+
     const entry: WeekHistoryEntry = {
       week: state.week,
       eventId: finalEvent.id,
       title: finalEvent.title,
-      deltas: finalDeltas,
+      deltas: combinedDeltas,
     };
     const nextHistory = [...state.history, entry];
     const summary = computeYearEndReport(updatedResources, nextHistory, nextStats);
@@ -226,37 +302,40 @@ export function advanceWeek(
         yearSummary: summary,
       },
       triggeredEvent: finalEvent,
-      appliedDeltas: finalDeltas,
-      energyRefilled: state.resources.maxEnergy - state.resources.energy,
+      appliedDeltas: combinedDeltas,
+      energyRefilled,
       missedUrgentCount: urgentPenalty.missedCount,
+      urgentRepPenalty: urgentPenalty.reputationPenalty,
+      wasInactive,
+      inactivityPenalty,
+      upkeepCost: upkeep.totalUpkeep,
+      unpaidUpkeepPenalty,
+      inactivityWarning,
     };
   }
 
   const nextWeek = state.week + 1;
   const rawEvent = pickWeeklyEvent(nextWeek, state.usedEventIds, rng);
-  const event: WeeklyEvent =
-    urgentPenalty.missedCount > 0
-      ? {
-          ...rawEvent,
-          newsText: `${rawEvent.newsText} (Geçen haftadan ${urgentPenalty.missedCount} acil görev yetişmedi: -${urgentPenalty.reputationPenalty}% İtibar)`,
-        }
-      : rawEvent;
 
-  // Small weekly passive upkeep & base club activity so every week feels rewarding
-  const passiveScore = 5 + Math.floor(state.resources.reputation / 20);
-  const combinedDeltas: ResourceDelta = {
-    score: (rawEvent.deltas.score ?? 0) + passiveScore,
-    budget: rawEvent.deltas.budget ?? 0,
-    reputation: (rawEvent.deltas.reputation ?? 0) - urgentPenalty.reputationPenalty,
-  };
-
-  const energyRefilled = state.resources.maxEnergy - state.resources.energy;
-  const updatedResources = applyResourceDeltas(state.resources, combinedDeltas, true);
+  const event: WeeklyEvent = wasInactive
+    ? {
+        ...rawEvent,
+        tag: rawEvent.tag === 'midterm' || rawEvent.tag === 'final' ? rawEvent.tag : 'warning',
+        title: 'Kulüp bu hafta hiç faaliyet göstermedi!',
+        newsText: `${penaltyNotes.join(' · ')} · Haftalık gider: -${upkeep.totalUpkeep}₺.`,
+      }
+    : {
+        ...rawEvent,
+        newsText:
+          penaltyNotes.length > 0
+            ? `${rawEvent.newsText} (${penaltyNotes.join(' · ')} · Sabit gider: -${upkeep.totalUpkeep}₺)`
+            : `${rawEvent.newsText} (Haftalık oda & ikram gideri: -${upkeep.totalUpkeep}₺)`,
+      };
 
   const historyEntry: WeekHistoryEntry = {
     week: nextWeek,
     eventId: rawEvent.id,
-    title: rawEvent.title,
+    title: event.title,
     deltas: combinedDeltas,
   };
 
@@ -293,11 +372,18 @@ export function advanceWeek(
     appliedDeltas: combinedDeltas,
     energyRefilled,
     missedUrgentCount: urgentPenalty.missedCount,
+    urgentRepPenalty: urgentPenalty.reputationPenalty,
+    wasInactive,
+    inactivityPenalty,
+    upkeepCost: upkeep.totalUpkeep,
+    unpaidUpkeepPenalty,
+    inactivityWarning,
   };
 }
 
 /**
- * Light Stage-1 room motivation boost when tapping the club president (optional energy cost).
+ * Light room motivation touch when tapping the club president.
+ * Spends real energy for a modest score bump (no free reputation spam, does not count as official weekly activity).
  */
 export function boostClubMorale(state: GameState): {
   nextState: GameState;
@@ -309,8 +395,7 @@ export function boostClubMorale(state: GameState): {
     return { nextState: state, deltas: {}, didBoost: false };
   }
   const deltas: ResourceDelta = {
-    score: 8,
-    reputation: 1,
+    score: 4,
     energy: -ENERGY_COST,
   };
   return {

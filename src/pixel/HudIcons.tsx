@@ -331,3 +331,18 @@ export const PixelShareIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' }) =
   </svg>
 );
 
+export const PixelCameraIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 16 16" className={className} shapeRendering="crispEdges" aria-hidden="true">
+    <rect x="5" y="2" width="6" height="2" fill="#E8D5B0" />
+    <rect x="2" y="4" width="12" height="9" fill="#1A110F" />
+    <rect x="3" y="5" width="10" height="7" fill="#FBF2DC" />
+    <rect x="3" y="5" width="10" height="2" fill="#245791" />
+    <rect x="11" y="5" width="1" height="1" fill="#F2B705" />
+    <rect x="6" y="6" width="4" height="5" fill="#1A110F" />
+    <rect x="5" y="7" width="6" height="3" fill="#1A110F" />
+    <rect x="6" y="7" width="4" height="3" fill="#5FA8D3" />
+    <rect x="7" y="7" width="1" height="1" fill="#E0F2FE" />
+  </svg>
+);
+
+

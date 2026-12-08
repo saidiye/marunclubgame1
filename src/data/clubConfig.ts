@@ -13,9 +13,9 @@ export const DEFAULT_CLUB_IDENTITY: ClubIdentity = {
 };
 
 export const INITIAL_RESOURCES: Resources = {
-  score: 120,
-  budget: 1250,
-  reputation: 45,
+  score: 50,
+  budget: 950,
+  reputation: 35,
   energy: 100,
   maxEnergy: 100,
 };

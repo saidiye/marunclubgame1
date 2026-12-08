@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MEETING_SCENARIO_BY_ID } from '../data/meetingsData';
+import { computeRoomMultipliers } from '../game/economy';
 import { PixelDiceIcon } from '../pixel/HudIcons';
 import { FloatingTextItem, GameState, MeetingOptionDef, ResourceDelta } from '../types/game';
 import { soundFX } from '../utils/sound';
@@ -123,6 +124,7 @@ export const MeetingsPanel: React.FC<MeetingsPanelProps> = ({
 
   const scenario = MEETING_SCENARIO_BY_ID[game.weeklyBoard.meetingScenarioId];
   const isResolved = game.weeklyBoard.meetingResolved;
+  const roomMultipliers = computeRoomMultipliers(game.furniture);
   const chosenOption =
     scenario?.options.find((o) => o.id === game.weeklyBoard.meetingChosenOptionId) ?? null;
 
@@ -209,6 +211,11 @@ export const MeetingsPanel: React.FC<MeetingsPanelProps> = ({
               <p className="text-xs text-[#C8B294]">
                 Gündemi Sunan: <strong className="text-[#FBF4E4]">{scenario.presenter}</strong>
               </p>
+              {roomMultipliers.scoreMultiplierPct > 0 && (
+                <p className="text-[11px] font-bold text-[#F2B705]">
+                  Aktif Oda Çarpanı: Pozitif kararlara +%{roomMultipliers.scoreMultiplierPct} Skor · +%{roomMultipliers.reputationMultiplierPct} İtibar
+                </p>
+              )}
             </div>
             <PixelBoardroomBanner />
           </div>

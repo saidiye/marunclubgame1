@@ -2,7 +2,8 @@ import { SecretariatTaskDef } from '../types/game';
 
 /**
  * 18 witty Marmara Üniversitesi - Fizik Eğitim Kulübü secretariat tasks.
- * Easily extensible: just append new entries to this array.
+ * Balanced cashflow: Active secretariat work reliably covers weekly club upkeep
+ * and helps build savings for events and shop furniture.
  */
 export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
   {
@@ -13,9 +14,9 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     energyCost: 20,
     budgetCost: 0,
     urgent: true,
-    missedRepPenalty: 4,
-    rewards: { score: 26, reputation: 3 },
-    completionNote: 'SKS evrak kayıt numarasını aldın, salon takvimde kilitlendi!',
+    missedRepPenalty: 6,
+    rewards: { score: 15, reputation: 2, budget: 90 },
+    completionNote: 'SKS evrak kayıt numarasını aldın, salon ödeneği kasaya yattı!',
   },
   {
     id: 'rectorate_poster_stamp',
@@ -23,23 +24,23 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     description:
       'Göztepe Kampüsü panolarına asılacak 20 afişin arkasına ıslak onay mührü bastırmak için imza turuna çık.',
     energyCost: 22,
-    budgetCost: 30,
+    budgetCost: 35,
     urgent: true,
-    missedRepPenalty: 3,
-    rewards: { score: 28, reputation: 4 },
-    completionNote: 'Mühürler taze taze basıldı, afişler panolara gururla asıldı!',
+    missedRepPenalty: 5,
+    rewards: { score: 17, reputation: 2, budget: 85 },
+    completionNote: 'Mühürler basıldı, kırtasiye fişi SKS tarafından karşılandı!',
   },
   {
     id: 'member_signature_sheets',
     title: 'Üye İmza Föylerini Düzenle',
     description:
       'Yeni kayıt olan 45 öğrencinin okunmayan el yazılarını çözüp resmi üye defterine işle.',
-    energyCost: 15,
+    energyCost: 16,
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 18, reputation: 2 },
-    completionNote: 'Hepsi kronolojik dizildi; sadece 2 kişinin soyadını hâlâ tahmin ediyorsun.',
+    rewards: { score: 11, reputation: 1, budget: 115 },
+    completionNote: 'Yeni üye kayıtları tamamlandı, gönüllü rozet katkıları kasaya girdi!',
   },
   {
     id: 'find_club_room_key',
@@ -49,9 +50,9 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     energyCost: 18,
     budgetCost: 0,
     urgent: true,
-    missedRepPenalty: 3,
-    rewards: { score: 22, reputation: 2 },
-    completionNote: 'Anahtar çay ocağındaki bardaklığın arkasından çıktı! Büyük kriz çözüldü.',
+    missedRepPenalty: 5,
+    rewards: { score: 13, reputation: 1, budget: 60 },
+    completionNote: 'Anahtar çay ocağından çıktı; çilingir masrafından kurtulup ufak tasarruf ettin!',
   },
   {
     id: 'deanship_appointment',
@@ -62,32 +63,32 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 24, reputation: 4, budget: 80 },
-    completionNote: 'Dekan hoca projeyi çok beğendi, kırtasiye desteği bile söz verdi!',
+    rewards: { score: 14, reputation: 2, budget: 155 },
+    completionNote: 'Dekan hoca projeyi çok beğendi, kırtasiye ve etkinlik ödeneği onaylandı!',
   },
   {
     id: 'budget_receipt_filing',
     title: 'Bütçe Faturalarını Dosyala',
     description:
       'Karton bardak, tebeşir ve poster fişlerini tarih sırasına koyup SKS mali klasörüne yerleştir.',
-    energyCost: 16,
+    energyCost: 18,
     budgetCost: 0,
     urgent: true,
-    missedRepPenalty: 3,
-    rewards: { score: 20, budget: 110, reputation: 2 },
-    completionNote: 'Faturalar onaylandı, SKS’den küçük bir harcama iadesi kasaya yattı!',
+    missedRepPenalty: 5,
+    rewards: { score: 12, budget: 185, reputation: 1 },
+    completionNote: 'Faturalar onaylandı, SKS harcama iadesi eksiksiz kasaya yattı!',
   },
   {
     id: 'whatsapp_announcement',
     title: 'WhatsApp Duyuru Metni Yaz',
     description:
       'Üyelerin “Saat kaçtaydı?” diye 40 kez sormayacağı kadar net, esprili ve bol madde işaretli duyuru hazırla.',
-    energyCost: 12,
+    energyCost: 14,
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 15, reputation: 2 },
-    completionNote: 'Duyuru 3 dakikada 120 okunma aldı — yine de biri “Yer neresi?” diye sordu.',
+    rewards: { score: 9, reputation: 1, budget: 65 },
+    completionNote: 'Duyuru 3 dakikada 120 okunma aldı, birkaç üye kulüp kupası siparişi verdi!',
   },
   {
     id: 'lab_equipment_borrow',
@@ -98,8 +99,8 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 24, reputation: 3 },
-    completionNote: 'Lab sorumlusu malzemeleri teslim etti: “Kırılan prizma sizden!”',
+    rewards: { score: 14, reputation: 2, budget: 80 },
+    completionNote: 'Lab sorumlusu malzemeleri ücretsiz zimmetledi — kiralama bütçesi cepte kaldı!',
   },
   {
     id: 'campus_poster_run',
@@ -110,8 +111,8 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 40,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 27, reputation: 4 },
-    completionNote: 'Kampüsün dört bir yanında Fizik Eğitim Kulübü afişleri parlıyor!',
+    rewards: { score: 16, reputation: 2, budget: 100 },
+    completionNote: 'Afişler parlıyor! QR kodla kayıt olanlardan kulüp rozeti geliri geldi.',
   },
   {
     id: 'speaker_plaque_order',
@@ -119,10 +120,10 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     description:
       'Kadıköy’deki matbaaya uğrayıp seminer hocasının ismini hatasız yazdırdığın şık bir plaket al.',
     energyCost: 20,
-    budgetCost: 65,
+    budgetCost: 60,
     urgent: true,
-    missedRepPenalty: 4,
-    rewards: { score: 32, reputation: 5 },
+    missedRepPenalty: 6,
+    rewards: { score: 18, reputation: 3 },
     completionNote: 'Ünvan ve isim eksiksiz! Plaket kadife kutusunda pırıl pırıl.',
   },
   {
@@ -130,12 +131,12 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     title: 'Konferans Salonu Ses Sistemi Testi',
     description:
       'Teknik ekiple buluşup kablosuz mikrofonların pilini ve projeksiyon HDMI kablosunu kontrol et.',
-    energyCost: 15,
+    energyCost: 16,
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 19, reputation: 2 },
-    completionNote: '“Ses bir-iki, kuantum!” testi başarıyla geçti; cızırtı sıfır.',
+    rewards: { score: 11, reputation: 1, budget: 75 },
+    completionNote: '“Ses bir-iki, kuantum!” testi geçti, teknik ekip kulübe destek çıkardı.',
   },
   {
     id: 'stand_table_permit',
@@ -145,9 +146,9 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     energyCost: 18,
     budgetCost: 0,
     urgent: true,
-    missedRepPenalty: 3,
-    rewards: { score: 25, reputation: 3, budget: 60 },
-    completionNote: 'En güneşli köşe bizim! Yeni üyeler kayıt masasına akın edecek.',
+    missedRepPenalty: 5,
+    rewards: { score: 14, reputation: 2, budget: 140 },
+    completionNote: 'En güneşli köşe bizim! Stantta sticker ve rozet satışları kasayı doldurdu.',
   },
   {
     id: 'instagram_reel_draft',
@@ -158,19 +159,19 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 21, reputation: 3 },
-    completionNote: 'Gönderi diğer Marmara kulüplerinin hikâyelerinde bile paylaşıldı!',
+    rewards: { score: 12, reputation: 2, budget: 85 },
+    completionNote: 'Gönderi çok paylaşıldı, yerel kırtasiye sayfaya mini sponsorluk verdi!',
   },
   {
     id: 'tea_house_tab_settlement',
     title: 'Çay Ocağı Veresiye Defterini Kapat',
     description:
       'Yönetim kurulunun geçen ay içtiği 64 bardak çayın hesabını çaycı abiyle güle oynaya kapat.',
-    energyCost: 12,
-    budgetCost: 75,
+    energyCost: 14,
+    budgetCost: 55,
     urgent: true,
-    missedRepPenalty: 3,
-    rewards: { score: 22, reputation: 4 },
+    missedRepPenalty: 6,
+    rewards: { score: 13, reputation: 2 },
     completionNote: 'Çaycı abi teşekkür edip 2 demlik taze çay ikram etti!',
   },
   {
@@ -182,32 +183,32 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 20, budget: 90, reputation: 2 },
-    completionNote: 'Sayım tam çıktı! Düzenli defter sayesinde küçük bir destek ödeneği onaylandı.',
+    rewards: { score: 12, budget: 165, reputation: 1 },
+    completionNote: 'Sayım tam çıktı! Düzenli defter sayesinde SKS destek ödeneği kasaya yattı.',
   },
   {
     id: 'freshman_orientation_mail',
     title: '1. Sınıflara Hoş Geldin Maili Gönder',
     description:
       'Bölüme yeni başlayan öğrencilere kulüp odasının yerini ve deney günlerini anlatan sıcak bir mail at.',
-    energyCost: 14,
+    energyCost: 15,
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 19, reputation: 3 },
-    completionNote: 'İlk günden 8 yeni 1. sınıf öğrencisi kulüp odasını ziyarete geldi!',
+    rewards: { score: 11, reputation: 2, budget: 95 },
+    completionNote: 'Yeni 1. sınıflar odaya uğrayıp kulüp defteri ve rozet seti aldı!',
   },
   {
     id: 'club_badge_distribution',
     title: 'Kulüp Yaka Kartı & Rozet Dağıt',
     description:
       'Aktif görev alan ekibe atom logolu yaka kartlarını teslim edip nöbet çizelgesini paylaş.',
-    energyCost: 15,
-    budgetCost: 45,
+    energyCost: 16,
+    budgetCost: 35,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 25, reputation: 4 },
-    completionNote: 'Herkes rozetini çantasına taktı — ekip motivasyonu tavan yaptı!',
+    rewards: { score: 14, reputation: 2, budget: 110 },
+    completionNote: 'Herkes rozetini taktı, ekstra bastırılan rozetler kasaya gelir getirdi!',
   },
   {
     id: 'sponsor_followup_call',
@@ -218,8 +219,8 @@ export const SECRETARIAT_TASKS: SecretariatTaskDef[] = [
     budgetCost: 0,
     urgent: false,
     missedRepPenalty: 0,
-    rewards: { score: 26, budget: 145, reputation: 3 },
-    completionNote: 'Harika haber! Afiş baskı desteği ve mini nakit katkı garantilendi.',
+    rewards: { score: 15, budget: 220, reputation: 2 },
+    completionNote: 'Harika haber! Bilim kitabevi nakit sponsorluk desteğini kulüp kasasına aktardı.',
   },
 ];
 

@@ -1,33 +1,48 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GRID_SIZE } from '../data/clubConfig';
+import { getItemDisplayMeta } from '../data/shopItems';
 import {
   buildBlockedTileSet,
   coordKey,
   findGridPath,
   getWalkableTiles,
-  gridToIso,
   isoToGrid,
   isWithinGrid,
 } from '../game/grid';
-import { buildOccupiedFloorTileSet } from '../game/shopLogic';
-import { drawFurnitureItemSprite } from '../pixel/FurnitureSprites';
+import {
+  getAvailableWallSlots,
+  getRoomTierConfig,
+  WallSlotSpec,
+} from '../game/roomExpansion';
+import {
+  buildOccupiedFloorTileSet,
+  buildOccupiedWallSlotSet,
+  wallSlotKey,
+} from '../game/shopLogic';
+import {
+  drawFurnitureItemSprite,
+  drawWallDecorItemSprite,
+  drawWarmLightGlow,
+} from '../pixel/FurnitureSprites';
 import { PixelEditIcon } from '../pixel/HudIcons';
 import {
   CharacterRenderState,
+  drawBoardMemberSprite,
   drawCampusWindow,
   drawClubPennant,
   drawCorkboard,
+  drawExecutiveBoardTable,
   drawOldDesk,
   drawPottedPlant,
   drawPresident,
   drawRoomShell,
+  drawWallSlotOverlays,
   drawWoodenChair,
   FacingDir,
+  getWallSlotScreenCenter,
   ROOM_CANVAS_H,
   ROOM_CANVAS_W,
-  ROOM_ORIGIN_X,
-  ROOM_ORIGIN_Y,
   RoomHitBox,
+  tierGridToIso,
 } from '../pixel/pixelSprites';
 import {
   ActiveSpeechBubble,
@@ -36,9 +51,11 @@ import {
   FloatingTextItem,
   FurnitureItem,
   GridCoord,
+  ItemPlacementKind,
 } from '../types/game';
 
 interface ClubRoomCanvasProps {
+  roomLevel?: number;
   furniture: FurnitureItem[];
   inventoryCount: number;
   appearance: CharacterAppearance;
@@ -47,13 +64,21 @@ interface ClubRoomCanvasProps {
   editMode: boolean;
   selectedInventoryId: string | null;
   movingInstanceId: string | null;
-  lastPlacedEvent: { instanceId: string; coord: GridCoord; ts: number } | null;
+  activePlacementKind: ItemPlacementKind | null;
+  lastPlacedEvent: {
+    instanceId: string;
+    coord: GridCoord;
+    wall?: 'wall-left' | 'wall-right';
+    ts: number;
+  } | null;
   speechBubble: ActiveSpeechBubble | null;
   floatingTexts: FloatingTextItem[];
   onEnterEditMode: () => void;
   onInspectFurniture: (instanceId: string, xPercent: number, yPercent: number) => void;
+  onInspectSpecial: (speaker: string, text: string, xPercent: number, yPercent: number) => void;
   onInspectPresident: (xPercent: number, yPercent: number) => void;
   onPlaceAtTile: (coord: GridCoord) => void;
+  onPlaceAtWallSlot: (slot: WallSlotSpec) => void;
   onSelectMovingItem: (instanceId: string) => void;
   onStoreFurniture: (instanceId: string) => void;
   onDismissBubble: () => void;
@@ -84,7 +109,8 @@ interface SimState {
   nextBlinkIn: number;
   hoveredId: string | null;
   hoveredTile: GridCoord | null;
-  hitBoxes: Array<RoomHitBox & { instanceId?: string }>;
+  hoveredWallSlotId: string | null;
+  hitBoxes: Array<RoomHitBox & { instanceId?: string; specialSpeaker?: string; specialQuote?: string }>;
   timeSec: number;
   popAnims: Map<string, number>;
   particles: ConfettiParticle[];
@@ -102,6 +128,7 @@ function computeFacing(fromCol: number, fromRow: number, toCol: number, toRow: n
 }
 
 export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
+  roomLevel = 1,
   furniture,
   inventoryCount,
   appearance,
@@ -110,13 +137,16 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
   editMode,
   selectedInventoryId,
   movingInstanceId,
+  activePlacementKind,
   lastPlacedEvent,
   speechBubble,
   floatingTexts,
   onEnterEditMode,
   onInspectFurniture,
+  onInspectSpecial,
   onInspectPresident,
   onPlaceAtTile,
+  onPlaceAtWallSlot,
   onSelectMovingItem,
   onStoreFurniture,
   onDismissBubble,
@@ -126,10 +156,21 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
   const [cursorPointer, setCursorPointer] = useState(false);
   const [editPopover, setEditPopover] = useState<SelectedEditPopover | null>(null);
 
+  const tier = useMemo(() => getRoomTierConfig(roomLevel), [roomLevel]);
+  const wallSlots = useMemo(() => getAvailableWallSlots(roomLevel), [roomLevel]);
+
   const occupiedTiles = useMemo(
-    () => buildOccupiedFloorTileSet(furniture, movingInstanceId ?? undefined),
+    () => buildOccupiedFloorTileSet(furniture, movingInstanceId ?? undefined, roomLevel),
+    [furniture, movingInstanceId, roomLevel]
+  );
+
+  const occupiedWallSlots = useMemo(
+    () => buildOccupiedWallSlotSet(furniture, movingInstanceId ?? undefined),
     [furniture, movingInstanceId]
   );
+
+  const isPlacingWall = editMode && activePlacementKind === 'wall';
+  const isPlacingFloor = editMode && activePlacementKind === 'floor';
 
   // Close item edit popover when leaving edit mode or starting a move/placement
   useEffect(() => {
@@ -140,37 +181,49 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
 
   // Keep latest props in ref for decoupled 60fps canvas loop
   const propsRef = useRef({
+    tier,
+    wallSlots,
     furniture,
     appearance,
     season,
     showGrid,
     editMode,
     occupiedTiles,
-    canPlaceTarget: Boolean(selectedInventoryId || movingInstanceId),
+    occupiedWallSlots,
+    isPlacingWall,
+    isPlacingFloor,
     onInspectFurniture,
+    onInspectSpecial,
     onInspectPresident,
     onPlaceAtTile,
+    onPlaceAtWallSlot,
   });
   propsRef.current = {
+    tier,
+    wallSlots,
     furniture,
     appearance,
     season,
     showGrid,
     editMode,
     occupiedTiles,
-    canPlaceTarget: Boolean(selectedInventoryId || movingInstanceId),
+    occupiedWallSlots,
+    isPlacingWall,
+    isPlacingFloor,
     onInspectFurniture,
+    onInspectSpecial,
     onInspectPresident,
     onPlaceAtTile,
+    onPlaceAtWallSlot,
   };
 
   // Pre-allocate pooled confetti particle ring buffer (zero GC in rAF)
   const simRef = useRef<SimState>({
     char: {
-      col: 3,
+      col: 1,
       row: 3,
       pose: 'idle',
-      facing: 'sw',
+      facing: 'se',
       walkPhase: 0,
       blinkTimer: 0,
       excitedTimer: 0,
@@ -180,6 +233,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     nextBlinkIn: 2.8,
     hoveredId: null,
     hoveredTile: null,
+    hoveredWallSlotId: null,
     hitBoxes: [],
     timeSec: 0,
     popAnims: new Map(),
@@ -195,20 +249,31 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     })),
   });
 
-  // Trigger elastic pop animation & pixel confetti burst whenever an item is placed or moved!
+  // Trigger elastic pop animation & pixel confetti burst whenever an item is placed or moved
   useEffect(() => {
     if (!lastPlacedEvent) return;
     const sim = simRef.current;
     sim.popAnims.set(lastPlacedEvent.instanceId, 0);
 
-    const tileIso = gridToIso(
-      lastPlacedEvent.coord.col,
-      lastPlacedEvent.coord.row,
-      ROOM_ORIGIN_X,
-      ROOM_ORIGIN_Y
-    );
-    const burstX = tileIso.x;
-    const burstY = tileIso.y + 4;
+    let burstX = tier.originX;
+    let burstY = tier.originY;
+    if (lastPlacedEvent.wall) {
+      const slot = wallSlots.find(
+        (s) =>
+          s.wall === lastPlacedEvent.wall &&
+          s.coord.col === lastPlacedEvent.coord.col &&
+          s.coord.row === lastPlacedEvent.coord.row
+      );
+      if (slot) {
+        const c = getWallSlotScreenCenter(slot, tier);
+        burstX = c.x;
+        burstY = c.y;
+      }
+    } else {
+      const tileIso = tierGridToIso(lastPlacedEvent.coord.col, lastPlacedEvent.coord.row, tier);
+      burstX = tileIso.x;
+      burstY = tileIso.y + 4;
+    }
 
     let spawned = 0;
     for (let i = 0; i < sim.particles.length && spawned < 14; i++) {
@@ -225,25 +290,25 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
       p.color = CONFETTI_COLORS[spawned % CONFETTI_COLORS.length];
       spawned++;
     }
-  }, [lastPlacedEvent]);
+  }, [lastPlacedEvent, tier, wallSlots]);
 
-  // Keep character out of newly blocked furniture tiles immediately when room layout changes
+  // Keep character out of newly blocked furniture or expanded board table tiles immediately
   useEffect(() => {
     const sim = simRef.current;
-    const blocked = buildBlockedTileSet(furniture);
+    const blocked = buildBlockedTileSet(furniture, roomLevel, true);
     const curTile: GridCoord = {
       col: Math.round(sim.char.col),
       row: Math.round(sim.char.row),
     };
 
-    if (sim.path.some((step) => blocked.has(coordKey(step)))) {
+    if (sim.path.some((step) => blocked.has(coordKey(step)) || !isWithinGrid(step, tier.gridSize))) {
       sim.path = [];
       sim.char.pose = 'idle';
       sim.waitTimer = 0.8;
     }
 
-    if (blocked.has(coordKey(curTile))) {
-      const walkable = getWalkableTiles(furniture);
+    if (blocked.has(coordKey(curTile)) || !isWithinGrid(curTile, tier.gridSize)) {
+      const walkable = getWalkableTiles(furniture, tier.gridSize, roomLevel);
       if (walkable.length > 0) {
         let nearest = walkable[0];
         let bestDist = Infinity;
@@ -260,7 +325,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         sim.path = [];
       }
     }
-  }, [furniture]);
+  }, [furniture, roomLevel, tier.gridSize]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -273,12 +338,11 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
 
     const stepSimulation = (dt: number) => {
       const sim = simRef.current;
-      const { furniture: currentFurniture, editMode: inEditMode } = propsRef.current;
+      const { furniture: currentFurniture, editMode: inEditMode, tier: curTier } = propsRef.current;
       const char = sim.char;
 
       sim.timeSec += dt;
 
-      // Advance pop-bounce animations
       sim.popAnims.forEach((progress, key) => {
         const next = progress + dt * 2.4;
         if (next >= 1) {
@@ -288,7 +352,6 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         }
       });
 
-      // Advance pooled confetti particles
       for (const p of sim.particles) {
         if (!p.active) continue;
         p.life += dt;
@@ -298,10 +361,9 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vy += 68 * dt; // gravity
+        p.vy += 68 * dt;
       }
 
-      // Natural blinking timer
       if (char.blinkTimer > 0) {
         char.blinkTimer = Math.max(0, char.blinkTimer - dt);
       } else {
@@ -319,7 +381,6 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         }
       }
 
-      // Pause autonomous walking while player is rearranging furniture
       if (inEditMode) {
         if (char.pose === 'walking') {
           char.pose = 'idle';
@@ -328,13 +389,13 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         return;
       }
 
-      // Walking along BFS path on 6x6 grid
+      // Walking along BFS path on dynamic NxN grid
       if (sim.path.length > 0) {
         const nextTile = sim.path[0];
         const dx = nextTile.col - char.col;
         const dy = nextTile.row - char.row;
         const dist = Math.hypot(dx, dy);
-        const speed = 1.65;
+        const speed = 1.65 + (curTier.level - 1) * 0.2;
 
         char.pose = 'walking';
         char.facing = computeFacing(char.col, char.row, nextTile.col, nextTile.row);
@@ -366,8 +427,8 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
       } else if (char.pose !== 'excited') {
         sim.waitTimer -= dt;
         if (sim.waitTimer <= 0) {
-          const blocked = buildBlockedTileSet(currentFurniture);
-          const walkable = getWalkableTiles(currentFurniture);
+          const blocked = buildBlockedTileSet(currentFurniture, curTier.level, true);
+          const walkable = getWalkableTiles(currentFurniture, curTier.gridSize, curTier.level);
           const seats = currentFurniture.filter((f) => f.isSeat && f.placement === 'floor');
           const curTile: GridCoord = {
             col: Math.round(char.col),
@@ -375,7 +436,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
           };
 
           let target: GridCoord | null = null;
-          if (seats.length > 0 && char.pose !== 'sitting' && Math.random() < 0.4) {
+          if (seats.length > 0 && char.pose !== 'sitting' && Math.random() < 0.38) {
             const pickSeat = seats[Math.floor(Math.random() * seats.length)];
             target = pickSeat.coord;
           } else if (walkable.length > 0) {
@@ -388,7 +449,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
           }
 
           if (target) {
-            const path = findGridPath(curTile, target, blocked);
+            const path = findGridPath(curTile, target, blocked, curTier.gridSize);
             if (path.length > 0) {
               sim.path = path;
               char.pose = 'walking';
@@ -411,26 +472,38 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
 
       const sim = simRef.current;
       const {
+        tier: curTier,
+        wallSlots: curWallSlots,
         furniture: curFurniture,
         appearance: curAppearance,
         season: curSeason,
         showGrid: curShowGrid,
         editMode: curEditMode,
         occupiedTiles: curOccupied,
-        canPlaceTarget,
+        occupiedWallSlots: curOccupiedWalls,
+        isPlacingWall: curPlacingWall,
+        isPlacingFloor: curPlacingFloor,
       } = propsRef.current;
 
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, ROOM_CANVAS_W, ROOM_CANVAS_H);
 
-      // 1. Isometric room shell & 6x6 floor (with green/red Edit Mode grid overlay!)
-      drawRoomShell(ctx, curShowGrid, sim.hoveredTile, curSeason, {
-        active: curEditMode,
-        occupiedTiles: curOccupied,
-        canPlaceTarget,
-      });
+      // 1. Dynamic isometric room shell (6x6, 8x8, or 10x10)
+      drawRoomShell(
+        ctx,
+        curShowGrid,
+        sim.hoveredTile,
+        curSeason,
+        {
+          active: curEditMode,
+          occupiedTiles: curOccupied,
+          canPlaceTarget: curPlacingFloor,
+          placingWall: curPlacingWall,
+        },
+        curTier
+      );
 
-      // 2. Wall items
+      // 2. Fixed Wall Architecture (Campus Window, Marmara 1883 Wall Crest Plaque, Corkboard)
       const windowItem = curFurniture.find((f) => f.id === 'campus_window');
       const corkItem = curFurniture.find((f) => f.id === 'corkboard');
 
@@ -438,25 +511,142 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         ctx,
         sim.timeSec,
         curSeason,
-        !curEditMode && sim.hoveredId === windowItem?.instanceId
+        !curEditMode && sim.hoveredId === windowItem?.instanceId,
+        curTier
       );
-      drawClubPennant(ctx);
+      const marmaraPlaqueBox = drawClubPennant(
+        ctx,
+        curTier,
+        !curEditMode && sim.hoveredId === 'marmara_wall_plaque'
+      );
       const corkBox = drawCorkboard(
         ctx,
         sim.timeSec,
-        !curEditMode && sim.hoveredId === corkItem?.instanceId
+        !curEditMode && sim.hoveredId === corkItem?.instanceId,
+        curTier
       );
 
-      // 3. Depth-sorted floor entities (all starter + shop items + President)
+      // 2b. Highlight Wall Mounting Slots when placing or moving a wall item in Edit Mode
+      if (curPlacingWall) {
+        drawWallSlotOverlays(ctx, curTier, curWallSlots, curOccupiedWalls, sim.hoveredWallSlotId);
+      }
+
+      // Collect warm lighting positions for the soft glow pass
+      const warmGlows: Array<{ x: number; y: number; radius: number; tint: 'warm' | 'festive' }> = [];
+
+      // 2c. Draw editable player WALL DECOR items on left & right back walls!
+      const wallBoxes: Array<RoomHitBox & { instanceId?: string }> = [];
+      for (const item of curFurniture) {
+        if (item.placement === 'floor' || item.editable === false) continue;
+        const slot = curWallSlots.find(
+          (s) =>
+            s.wall === item.placement &&
+            s.coord.col === item.coord.col &&
+            s.coord.row === item.coord.row
+        );
+        const center = slot
+          ? getWallSlotScreenCenter(slot, curTier)
+          : getWallSlotScreenCenter(
+              { id: 'fallback', wall: item.placement, coord: item.coord, label: '' },
+              curTier
+            );
+        const popProgress = sim.popAnims.get(item.instanceId) ?? 1;
+        const isItemHovered = sim.hoveredId === item.instanceId;
+        const bounds = drawWallDecorItemSprite(
+          ctx,
+          item.id,
+          center.x,
+          center.y,
+          item.placement,
+          sim.timeSec,
+          isItemHovered,
+          popProgress,
+          curTier.spriteScale
+        );
+        wallBoxes.push({
+          id: item.id,
+          label: item.name,
+          instanceId: item.instanceId,
+          ...bounds,
+        });
+
+        const meta = getItemDisplayMeta(item.id);
+        if (meta.emitsWarmGlow) {
+          warmGlows.push({
+            x: center.x,
+            y: center.y,
+            radius: item.id === 'newyear_string_lights' ? 28 : 24,
+            tint: item.id === 'newyear_string_lights' ? 'festive' : 'warm',
+          });
+        }
+      }
+
+      // 3. Depth-sorted floor entities (rugs, board members + growing board table, shop/starter furniture, President)
       const drawables: Array<{
         depth: number;
-        draw: () => RoomHitBox & { instanceId?: string };
+        draw: () => RoomHitBox & {
+          instanceId?: string;
+          specialSpeaker?: string;
+          specialQuote?: string;
+        };
       }> = [];
 
+      // Central Executive Board Table
+      const tableDepth =
+        curTier.boardTableOrigin.col +
+        curTier.boardTableCols * 0.5 +
+        curTier.boardTableOrigin.row +
+        curTier.boardTableRows * 0.5;
+      drawables.push({
+        depth: tableDepth,
+        draw: () => {
+          const b = drawExecutiveBoardTable(
+            ctx,
+            curTier,
+            sim.timeSec,
+            !curEditMode && sim.hoveredId === 'board_table'
+          );
+          return {
+            ...b,
+            specialSpeaker: `Yönetim Kurulu Masası (Seviye ${curTier.level})`,
+            specialQuote:
+              curTier.level === 3
+                ? '10x10 dev kulüp merkezi! 6 YK üyesi tam kadro büyük etkinlikleri yönetiyor.'
+                : curTier.level === 2
+                  ? '8x8 geniş ofiste 4 YK üyesi dizüstü başında etkinlik ve sponsorluk yetiştiriyor!'
+                  : 'Küçük masada 2 YK üyesi canla başla çalışıyor. Mağazadan odayı genişletebilirsin!',
+          };
+        },
+      });
+
+      // Seated Animated Executive Board Members (2 / 4 / 6)
+      curTier.boardMembers.forEach((member, idx) => {
+        drawables.push({
+          depth: member.col + member.row + 0.05,
+          draw: () => {
+            const b = drawBoardMemberSprite(
+              ctx,
+              member,
+              curTier,
+              sim.timeSec,
+              idx,
+              !curEditMode && sim.hoveredId === member.id
+            );
+            return {
+              ...b,
+              specialSpeaker: member.name,
+              specialQuote: member.quotes[Math.floor(sim.timeSec / 8 + idx) % member.quotes.length],
+            };
+          },
+        });
+      });
+
+      // Floor furniture items
       for (const item of curFurniture) {
         if (item.placement !== 'floor') continue;
         const popProgress = sim.popAnims.get(item.instanceId) ?? 1;
         const isItemHovered = sim.hoveredId === item.instanceId;
+        const meta = getItemDisplayMeta(item.id);
 
         if (item.id === 'old_desk') {
           drawables.push({
@@ -469,7 +659,8 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
                 sim.timeSec,
                 sim.char.pose === 'sitting',
                 isItemHovered,
-                popProgress
+                popProgress,
+                curTier
               );
               return { ...b, instanceId: item.instanceId };
             },
@@ -483,7 +674,8 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
                 item.coord.col,
                 item.coord.row,
                 isItemHovered,
-                popProgress
+                popProgress,
+                curTier
               );
               return { ...b, instanceId: item.instanceId };
             },
@@ -498,31 +690,38 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
                 item.coord.row,
                 sim.timeSec,
                 isItemHovered,
-                popProgress
+                popProgress,
+                curTier
               );
               return { ...b, instanceId: item.instanceId };
             },
           });
         } else {
-          // Any of the 18 Stage-3 Shop items!
+          // Flat walkable rugs render underneath characters and other items
+          const depthOffset = meta.isRug ? -0.65 : 0;
           drawables.push({
-            depth: item.coord.col + item.coord.row,
+            depth: item.coord.col + item.coord.row + depthOffset,
             draw: () => {
-              const iso = gridToIso(
-                item.coord.col,
-                item.coord.row,
-                ROOM_ORIGIN_X,
-                ROOM_ORIGIN_Y
-              );
+              const iso = tierGridToIso(item.coord.col, item.coord.row, curTier);
+              const cy = iso.y + curTier.tileH * 0.5;
               const b = drawFurnitureItemSprite(
                 ctx,
                 item.id,
                 iso.x,
-                iso.y + 9,
+                cy,
                 sim.timeSec,
                 isItemHovered,
-                popProgress
+                popProgress,
+                curTier.spriteScale
               );
+              if (meta.emitsWarmGlow) {
+                warmGlows.push({
+                  x: iso.x,
+                  y: cy - Math.round(18 * curTier.spriteScale),
+                  radius: item.id === 'corner_floor_lamp' ? 38 : item.id === 'newyear_tree' ? 32 : 26,
+                  tint: item.id === 'newyear_tree' ? 'festive' : 'warm',
+                });
+              }
               return {
                 id: item.id,
                 label: item.name,
@@ -534,7 +733,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         }
       }
 
-      // Add Club President (slightly higher tie-breaker depth when sitting on a seat tile)
+      // Club President
       const charDepth = sim.char.col + sim.char.row + 0.15;
       drawables.push({
         depth: charDepth,
@@ -544,14 +743,20 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
             sim.char,
             curAppearance,
             sim.timeSec,
-            !curEditMode && sim.hoveredId === 'president'
+            !curEditMode && sim.hoveredId === 'president',
+            curTier
           ),
       });
 
       drawables.sort((a, b) => a.depth - b.depth);
       const floorBoxes = drawables.map((d) => d.draw());
 
-      // 4. Draw pixel confetti/sparkle particles on top of room
+      // 4. Warm Lamp & Festive Lighting Glow Pass (soft golden pools without washing out pixel art)
+      for (const g of warmGlows) {
+        drawWarmLightGlow(ctx, g.x, g.y, g.radius, sim.timeSec, g.tint);
+      }
+
+      // 5. Pixel confetti/sparkle particles on top of room
       for (const p of sim.particles) {
         if (!p.active) continue;
         const alpha = Math.max(0, 1 - p.life / p.maxLife);
@@ -563,6 +768,13 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
 
       sim.hitBoxes = [
         ...floorBoxes.reverse(),
+        ...wallBoxes.reverse(),
+        {
+          ...marmaraPlaqueBox,
+          specialSpeaker: 'Marmara Üniversitesi (1883)',
+          specialQuote:
+            '1883’ten bugüne köklü Marmara geleneği! Fizik Eğitim Kulübü duvarında gururla parlıyor.',
+        },
         { ...corkBox, instanceId: corkItem?.instanceId },
         { ...windowBox, instanceId: windowItem?.instanceId },
       ];
@@ -620,13 +832,42 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
   };
 
   const openEditActionsFor = (item: FurnitureItem) => {
-    const iso = gridToIso(item.coord.col, item.coord.row, ROOM_ORIGIN_X, ROOM_ORIGIN_Y);
+    let x = tier.originX;
+    let y = tier.originY;
+    if (item.placement === 'floor') {
+      const iso = tierGridToIso(item.coord.col, item.coord.row, tier);
+      x = iso.x;
+      y = iso.y - 14;
+    } else {
+      const slot = wallSlots.find(
+        (s) => s.wall === item.placement && s.coord.col === item.coord.col && s.coord.row === item.coord.row
+      );
+      if (slot) {
+        const c = getWallSlotScreenCenter(slot, tier);
+        x = c.x;
+        y = c.y - 12;
+      }
+    }
     setEditPopover({
       instanceId: item.instanceId,
       name: item.name,
-      xPercent: (iso.x / ROOM_CANVAS_W) * 100,
-      yPercent: ((iso.y - 14) / ROOM_CANVAS_H) * 100,
+      xPercent: (x / ROOM_CANVAS_W) * 100,
+      yPercent: (y / ROOM_CANVAS_H) * 100,
     });
+  };
+
+  const findWallSlotAtPoint = (pt: { x: number; y: number }): WallSlotSpec | null => {
+    let best: WallSlotSpec | null = null;
+    let bestDist = 18;
+    for (const slot of wallSlots) {
+      const c = getWallSlotScreenCenter(slot, tier);
+      const d = Math.hypot(pt.x - c.x, pt.y - c.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = slot;
+      }
+    }
+    return best;
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -634,13 +875,25 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     if (!pt) return;
     const sim = simRef.current;
 
+    if (isPlacingWall) {
+      const wallSlot = findWallSlotAtPoint(pt);
+      sim.hoveredWallSlotId = wallSlot ? wallSlot.id : null;
+      sim.hoveredTile = null;
+      sim.hoveredId = null;
+      const shouldPtr = Boolean(wallSlot && !occupiedWallSlots.has(wallSlot.id));
+      if (shouldPtr !== cursorPointer) setCursorPointer(shouldPtr);
+      return;
+    }
+
+    sim.hoveredWallSlotId = null;
+
     const hit = sim.hitBoxes.find(
       (b) => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h
     );
     sim.hoveredId = hit ? (hit.instanceId ?? hit.id) : null;
 
-    const tile = isoToGrid(pt.x, pt.y, ROOM_ORIGIN_X, ROOM_ORIGIN_Y);
-    sim.hoveredTile = isWithinGrid(tile) ? tile : null;
+    const tile = isoToGrid(pt.x, pt.y, tier.originX, tier.originY, tier.tileW, tier.tileH);
+    sim.hoveredTile = isWithinGrid(tile, tier.gridSize) ? tile : null;
 
     const shouldBePointer = Boolean(hit || sim.hoveredTile);
     if (shouldBePointer !== cursorPointer) {
@@ -651,6 +904,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
   const handlePointerLeave = () => {
     simRef.current.hoveredId = null;
     simRef.current.hoveredTile = null;
+    simRef.current.hoveredWallSlotId = null;
     setCursorPointer(false);
   };
 
@@ -658,19 +912,26 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     const pt = toLogicalPoint(e.clientX, e.clientY);
     if (!pt) return;
     const sim = simRef.current;
-    const tile = isoToGrid(pt.x, pt.y, ROOM_ORIGIN_X, ROOM_ORIGIN_Y);
+    const tile = isoToGrid(pt.x, pt.y, tier.originX, tier.originY, tier.tileW, tier.tileH);
 
     // EDIT MODE INTERACTION
     if (editMode) {
-      // If actively placing from inventory OR moving a room item -> click tile to place!
-      if (selectedInventoryId || movingInstanceId) {
-        if (isWithinGrid(tile)) {
+      if (isPlacingWall) {
+        const slot = findWallSlotAtPoint(pt);
+        if (slot && !occupiedWallSlots.has(slot.id)) {
+          onPlaceAtWallSlot(slot);
+        }
+        return;
+      }
+
+      if (isPlacingFloor) {
+        if (isWithinGrid(tile, tier.gridSize)) {
           onPlaceAtTile(tile);
         }
         return;
       }
 
-      // Otherwise check if user tapped an existing editable floor item -> open Move / Store popover!
+      // Tap any editable floor OR wall item -> open Move / Store popover!
       const hit = sim.hitBoxes.find(
         (b) =>
           b.instanceId &&
@@ -681,7 +942,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
       );
       if (hit?.instanceId) {
         const found = furniture.find((f) => f.instanceId === hit.instanceId);
-        if (found && found.placement === 'floor' && found.editable !== false) {
+        if (found && found.editable !== false) {
           openEditActionsFor(found);
           return;
         }
@@ -699,6 +960,8 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
       const yPct = (hit.anchorY / ROOM_CANVAS_H) * 100;
       if (hit.id === 'president') {
         triggerPresidentTap(xPct, yPct);
+      } else if (hit.specialSpeaker && hit.specialQuote) {
+        onInspectSpecial(hit.specialSpeaker, hit.specialQuote, xPct, yPct);
       } else if (hit.instanceId) {
         propsRef.current.onInspectFurniture(hit.instanceId, xPct, yPct);
       }
@@ -706,13 +969,13 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     }
 
     // Click empty floor tile -> command President to walk there!
-    if (isWithinGrid(tile)) {
-      const blocked = buildBlockedTileSet(propsRef.current.furniture);
+    if (isWithinGrid(tile, tier.gridSize)) {
+      const blocked = buildBlockedTileSet(propsRef.current.furniture, tier.level, true);
       const startTile: GridCoord = {
         col: Math.round(sim.char.col),
         row: Math.round(sim.char.row),
       };
-      const path = findGridPath(startTile, tile, blocked);
+      const path = findGridPath(startTile, tile, blocked, tier.gridSize);
       if (path.length > 0) {
         sim.path = path;
         sim.char.pose = 'walking';
@@ -723,36 +986,58 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
     }
   };
 
-  // Compute dynamic accessible hotspots for placed furniture (normal play or selecting in edit mode)
+  // Dynamic accessible hotspots for placed floor & wall furniture
   const furnitureHotspots = useMemo(() => {
     return furniture.map((item) => {
       if (item.id === 'campus_window') {
+        const p = tierGridToIso(0, 2.4, tier);
         return {
           item,
-          left: 21.5,
-          top: 21,
-          width: 20,
-          height: 24,
-          anchorX: 32,
-          anchorY: 23,
+          left: ((p.x - 24) / ROOM_CANVAS_W) * 100,
+          top: ((p.y - tier.wallHeight * 0.78) / ROOM_CANVAS_H) * 100,
+          width: 16,
+          height: 21,
+          anchorX: (p.x / ROOM_CANVAS_W) * 100,
+          anchorY: ((p.y - tier.wallHeight * 0.82) / ROOM_CANVAS_H) * 100,
         };
       }
       if (item.id === 'corkboard') {
+        const p = tierGridToIso(3.0, 0, tier);
         return {
           item,
-          left: 64.5,
-          top: 20,
-          width: 17.5,
-          height: 23,
-          anchorX: 73,
-          anchorY: 22,
+          left: ((p.x - 20) / ROOM_CANVAS_W) * 100,
+          top: ((p.y - tier.wallHeight * 0.76) / ROOM_CANVAS_H) * 100,
+          width: 14,
+          height: 19,
+          anchorX: (p.x / ROOM_CANVAS_W) * 100,
+          anchorY: ((p.y - tier.wallHeight * 0.8) / ROOM_CANVAS_H) * 100,
         };
       }
-      const iso = gridToIso(item.coord.col, item.coord.row, ROOM_ORIGIN_X, ROOM_ORIGIN_Y);
-      const wPct = item.id === 'old_desk' ? 18 : 9;
-      const hPct = 14;
-      const leftPct = ((iso.x - (item.id === 'old_desk' ? 14 : 12)) / ROOM_CANVAS_W) * 100;
-      const topPct = ((iso.y - 15) / ROOM_CANVAS_H) * 100;
+      if (item.placement !== 'floor') {
+        const slot = wallSlots.find(
+          (s) => s.wall === item.placement && s.coord.col === item.coord.col && s.coord.row === item.coord.row
+        );
+        const c = slot
+          ? getWallSlotScreenCenter(slot, tier)
+          : getWallSlotScreenCenter(
+              { id: wallSlotKey(item.placement, item.coord), wall: item.placement, coord: item.coord, label: '' },
+              tier
+            );
+        return {
+          item,
+          left: ((c.x - 11) / ROOM_CANVAS_W) * 100,
+          top: ((c.y - 11) / ROOM_CANVAS_H) * 100,
+          width: 7.5,
+          height: 10,
+          anchorX: (c.x / ROOM_CANVAS_W) * 100,
+          anchorY: ((c.y - 14) / ROOM_CANVAS_H) * 100,
+        };
+      }
+      const iso = tierGridToIso(item.coord.col, item.coord.row, tier);
+      const wPct = item.id === 'old_desk' ? 15 : 8;
+      const hPct = 12;
+      const leftPct = ((iso.x - (item.id === 'old_desk' ? 14 : 11)) / ROOM_CANVAS_W) * 100;
+      const topPct = ((iso.y - 14) / ROOM_CANVAS_H) * 100;
       return {
         item,
         left: leftPct,
@@ -763,27 +1048,40 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         anchorY: ((iso.y - 16) / ROOM_CANVAS_H) * 100,
       };
     });
-  }, [furniture]);
+  }, [furniture, tier, wallSlots]);
 
-  // Accessible 6x6 empty-tile click buttons when actively placing/moving in Edit Mode
+  // Accessible floor tile placement buttons when actively placing/moving a FLOOR item in Edit Mode
   const editTileHotspots = useMemo(() => {
-    if (!editMode || (!selectedInventoryId && !movingInstanceId)) return [];
-    const tiles: Array<{ col: number; row: number; left: number; top: number; occupied: boolean }> =
-      [];
-    for (let col = 0; col < GRID_SIZE; col++) {
-      for (let row = 0; row < GRID_SIZE; row++) {
-        const iso = gridToIso(col, row, ROOM_ORIGIN_X, ROOM_ORIGIN_Y);
+    if (!isPlacingFloor) return [];
+    const tiles: Array<{ col: number; row: number; left: number; top: number; occupied: boolean }> = [];
+    for (let col = 0; col < tier.gridSize; col++) {
+      for (let row = 0; row < tier.gridSize; row++) {
+        const iso = tierGridToIso(col, row, tier);
         tiles.push({
           col,
           row,
-          left: ((iso.x - 10) / ROOM_CANVAS_W) * 100,
-          top: ((iso.y + 3) / ROOM_CANVAS_H) * 100,
+          left: ((iso.x - tier.tileW * 0.25) / ROOM_CANVAS_W) * 100,
+          top: ((iso.y + tier.tileH * 0.15) / ROOM_CANVAS_H) * 100,
           occupied: occupiedTiles.has(`${col},${row}`),
         });
       }
     }
     return tiles;
-  }, [editMode, selectedInventoryId, movingInstanceId, occupiedTiles]);
+  }, [isPlacingFloor, tier, occupiedTiles]);
+
+  // Accessible wall mounting slot buttons when actively placing/moving a WALL item in Edit Mode
+  const editWallSlotHotspots = useMemo(() => {
+    if (!isPlacingWall) return [];
+    return wallSlots.map((slot) => {
+      const c = getWallSlotScreenCenter(slot, tier);
+      return {
+        slot,
+        left: ((c.x - 10) / ROOM_CANVAS_W) * 100,
+        top: ((c.y - 10) / ROOM_CANVAS_H) * 100,
+        occupied: occupiedWallSlots.has(slot.id),
+      };
+    });
+  }, [isPlacingWall, wallSlots, tier, occupiedWallSlots]);
 
   const bubbleLeft = speechBubble ? Math.max(18, Math.min(82, speechBubble.xPercent)) : 50;
   const bubbleTop = speechBubble ? Math.max(18, Math.min(72, speechBubble.yPercent)) : 35;
@@ -793,9 +1091,15 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full flex flex-col items-center justify-center select-none overflow-hidden px-1 sm:px-3">
-      {/* Floating "Odayı Düzenle" trigger button in normal room mode */}
+      {/* Room Level Indicator + "Odayı Düzenle" trigger button in normal room mode */}
       {!editMode && (
-        <div className="absolute top-2 right-2.5 sm:top-3 sm:right-4 z-20">
+        <div className="absolute top-2 right-2.5 sm:top-3 sm:right-4 z-20 flex items-center gap-1.5">
+          <span
+            data-testid="room-level-badge"
+            className="hidden sm:inline-flex items-center px-2 py-1.5 bg-[#261915]/95 border-2 border-[#140D0B] text-[11px] font-bold text-[#F2B705] whitespace-nowrap"
+          >
+            Oda Sv.{tier.level} ({tier.gridSize}x{tier.gridSize}) · {tier.boardMemberCount} YK
+          </span>
           <button
             type="button"
             data-testid="edit-room-btn"
@@ -812,8 +1116,10 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
       )}
 
       <div
-        className="relative w-full max-w-[820px] max-h-full aspect-[268/206] flex items-center justify-center"
+        className="relative w-full max-w-[840px] max-h-[calc(100%-24px)] aspect-[4/3] flex items-center justify-center"
         data-testid="club-room-stage"
+        data-room-level={tier.level}
+        data-grid-size={tier.gridSize}
       >
         <canvas
           ref={canvasRef}
@@ -829,7 +1135,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         {/* Accessible hotspots for all placed furniture (normal inspect OR edit select) */}
         {(!editMode || (!selectedInventoryId && !movingInstanceId)) &&
           furnitureHotspots.map(({ item, left, top, width, height, anchorX, anchorY }) => {
-            if (editMode && (item.placement !== 'floor' || item.editable === false)) {
+            if (editMode && item.editable === false) {
               return null;
             }
             return (
@@ -866,7 +1172,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
             );
           })}
 
-        {/* Accessible 6x6 tile placement buttons when placing/moving an item in Edit Mode */}
+        {/* Accessible floor tile placement buttons when placing/moving a FLOOR item in Edit Mode */}
         {editTileHotspots.map((t) => (
           <button
             key={`tile_${t.col}_${t.row}`}
@@ -887,8 +1193,36 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
             style={{
               left: `${t.left}%`,
               top: `${t.top}%`,
-              width: '7.5%',
-              height: '6%',
+              width: `${(tier.tileW * 0.52 / ROOM_CANVAS_W) * 100}%`,
+              height: `${(tier.tileH * 0.65 / ROOM_CANVAS_H) * 100}%`,
+            }}
+            className="absolute z-20 bg-transparent border-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[#F2B705]"
+          />
+        ))}
+
+        {/* Accessible WALL SLOT placement buttons when placing/moving a WALL item in Edit Mode */}
+        {editWallSlotHotspots.map(({ slot, left, top, occupied }) => (
+          <button
+            key={slot.id}
+            type="button"
+            disabled={occupied}
+            aria-label={`${slot.label} ${occupied ? 'dolu' : 'duvara as'}`}
+            data-testid={`wall-slot-${slot.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!occupied) onPlaceAtWallSlot(slot);
+            }}
+            onMouseEnter={() => {
+              simRef.current.hoveredWallSlotId = slot.id;
+            }}
+            onMouseLeave={() => {
+              simRef.current.hoveredWallSlotId = null;
+            }}
+            style={{
+              left: `${left}%`,
+              top: `${top}%`,
+              width: '6.5%',
+              height: '9%',
             }}
             className="absolute z-20 bg-transparent border-0 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[#F2B705]"
           />
@@ -969,7 +1303,7 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
           </div>
         )}
 
-        {/* Pixel Speech Bubble on Furniture / Character Tap (normal mode) */}
+        {/* Pixel Speech Bubble on Furniture / Character / Board Member Tap (normal mode) */}
         {!editMode && speechBubble && (
           <div
             key={speechBubble.id}
@@ -1024,10 +1358,9 @@ export const ClubRoomCanvas: React.FC<ClubRoomCanvasProps> = ({
         </div>
       </div>
 
-      {/* Subtle flat control hint anchored cleanly in bottom safe margin (normal mode only) */}
       {!editMode && (
-        <p className="text-[11px] sm:text-xs text-[#A89179] mt-0.5 text-center px-2 pointer-events-none">
-          Eşyalara veya başkana dokun · Boş kareye tıkla, başkan yürüsün
+        <p className="shrink-0 text-[11px] sm:text-xs text-[#A89179] py-0.5 leading-tight text-center px-2 pointer-events-none">
+          Eşyalara, YK üyelerine veya başkana dokun · Boş kareye tıkla, başkan yürüsün
         </p>
       )}
     </div>

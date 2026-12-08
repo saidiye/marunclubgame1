@@ -166,6 +166,40 @@ class RetroSoundEngine {
     this.tone(293.66, 0.11, 'sawtooth', 0.045, 0.1);
     this.tone(220, 0.2, 'sawtooth', 0.05, 0.21);
   }
+
+  public playTypewriterTick(): void {
+    this.tone(680, 0.035, 'square', 0.04, 0, 920);
+    this.tone(860, 0.045, 'triangle', 0.045, 0.03, 1080);
+  }
+
+  public playStampThud(): void {
+    this.tone(180, 0.08, 'triangle', 0.085, 0, 90);
+    this.tone(523.25, 0.07, 'square', 0.045, 0.07);
+    this.tone(783.99, 0.12, 'square', 0.05, 0.13);
+  }
+
+  public playScribbleError(): void {
+    this.tone(250, 0.06, 'sawtooth', 0.045, 0, 175);
+    this.tone(190, 0.08, 'sawtooth', 0.045, 0.055, 140);
+  }
+
+  public playApplause(): void {
+    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5];
+    notes.forEach((n, i) => {
+      this.tone(n, 0.065, 'triangle', 0.05, i * 0.045);
+    });
+  }
+
+  public playAwkwardSilence(): void {
+    this.tone(280, 0.09, 'triangle', 0.04, 0, 240);
+    this.tone(215, 0.14, 'triangle', 0.04, 0.1, 180);
+  }
+
+  public playCameraShutter(): void {
+    this.tone(1100, 0.025, 'square', 0.05, 0, 420);
+    this.tone(840, 0.04, 'triangle', 0.045, 0.04, 1280);
+  }
 }
 
 export const soundFX = new RetroSoundEngine();
+

@@ -3,6 +3,7 @@ import { ActionResultPayload } from '../types/game';
 
 interface ResultModalProps {
   result: ActionResultPayload | null;
+  ctaLabel?: string;
   onClose: () => void;
 }
 
@@ -22,7 +23,11 @@ const METER_COLORS: Record<ActionResultPayload['badgeTone'], string> = {
   blue: 'bg-[#38BDF8]',
 };
 
-export const ResultModal: React.FC<ResultModalProps> = ({ result, onClose }) => {
+export const ResultModal: React.FC<ResultModalProps> = ({
+  result,
+  ctaLabel = 'Devam Et',
+  onClose,
+}) => {
   useEffect(() => {
     if (!result) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -185,7 +190,7 @@ export const ResultModal: React.FC<ResultModalProps> = ({ result, onClose }) => 
           onClick={onClose}
           className="pixel-btn w-full min-h-[44px] bg-[#245791] text-[#FFFDF5] font-bold text-sm sm:text-base cursor-pointer mt-1"
         >
-          Devam Et
+          {ctaLabel}
         </button>
       </div>
     </div>

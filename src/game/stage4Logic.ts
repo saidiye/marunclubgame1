@@ -19,6 +19,7 @@ import {
   WeeklyBoardState,
 } from '../types/game';
 import { isExamWeek } from './calendar';
+import { applyActivityMultipliers } from './economy';
 
 export function createInitialCareerStats(): CareerStats {
   return {
@@ -28,6 +29,7 @@ export function createInitialCareerStats(): CareerStats {
     proposalsAccepted: 0,
     meetingsHeld: 0,
     highRiskWins: 0,
+    inactiveWeeks: 0,
   };
 }
 
@@ -173,17 +175,27 @@ export function completeSecretariatTask(state: GameState, taskId: string): TaskA
   }
 
   const netBudget = (def.rewards.budget ?? 0) - def.budgetCost;
-  const deltas: ResourceDelta = {
+  const baseDeltas: ResourceDelta = {
     score: def.rewards.score,
     budget: netBudget !== 0 ? netBudget : undefined,
     reputation: def.rewards.reputation,
     energy: -def.energyCost,
   };
 
+  const boosted = applyActivityMultipliers(baseDeltas, state.furniture, state.roomLevel);
+  const deltas = boosted.finalDeltas;
   const nextResources = applyDeltasLocal(state.resources, deltas);
   const nextTasks = state.weeklyBoard.tasks.map((t) =>
     t.taskId === taskId ? { ...t, completed: true } : t
   );
+
+  const bonusParts: string[] = [];
+  if (boosted.bonusScore > 0) bonusParts.push(`+${boosted.bonusScore} Oda Skoru`);
+  if (boosted.bonusReputation > 0) bonusParts.push(`+${boosted.bonusReputation}% Oda İtibarı`);
+  const noteWithBonus =
+    bonusParts.length > 0
+      ? `${def.completionNote} (Oda Çarpanı: ${bonusParts.join(', ')})`
+      : def.completionNote;
 
   return {
     success: true,
@@ -200,7 +212,7 @@ export function completeSecretariatTask(state: GameState, taskId: string): TaskA
       },
     },
     deltas,
-    note: def.completionNote,
+    note: noteWithBonus,
   };
 }
 
@@ -222,53 +234,61 @@ export function computeEventOutcome(
   rng: () => number = Math.random
 ): EventRatingComputation {
   const { likeabilityBonus } = getRoomQualityBonus(furniture);
-  const examPenalty = isExamWeek(week) ? (event.isMajor ? 18 : 8) : 0;
-  // Base 26 + up to 42 from reputation + up to 24 from room decor + luck (-12..+22) - examPenalty
-  const repContribution = Math.round(reputation * 0.42);
-  const luck = Math.round((rng() * 34) - 12);
+  const examPenalty = isExamWeek(week) ? (event.isMajor ? 22 : 10) : 0;
+  // Base 26 + up to 48 from reputation + up to 24 from room decor + luck (-10..+20) - examPenalty
+  const repContribution = Math.round(reputation * 0.48);
+  const luck = Math.round(rng() * 30 - 10);
   const likeScore = Math.max(
-    18,
+    14,
     Math.min(100, 26 + repContribution + likeabilityBonus + luck - examPenalty)
   );
 
-  let tier: EventRatingTier = 'underwhelming';
-  let tierLabel = 'Beklenen İlgi Olmadı';
-  let badgeTone: ActionResultPayload['badgeTone'] = 'red';
-  let scoreMult = 0.55;
-  let repMult = 0.4;
-  let sponsorMult = 0.25;
-
-  if (likeScore >= 82) {
-    tier = 'legendary';
-    tierLabel = 'Efsane Geçti!';
-    badgeTone = 'gold';
-    scoreMult = 1.5;
-    repMult = 1.5;
-    sponsorMult = 1.25;
-  } else if (likeScore >= 64) {
-    tier = 'loved';
-    tierLabel = 'Çok Sevildi';
-    badgeTone = 'green';
-    scoreMult = 1.15;
-    repMult = 1.15;
-    sponsorMult = 0.85;
-  } else if (likeScore >= 46) {
-    tier = 'decent';
-    tierLabel = 'İdare Eder';
-    badgeTone = 'amber';
-    scoreMult = 0.85;
-    repMult = 0.75;
-    sponsorMult = 0.5;
+  if (likeScore >= 84) {
+    return {
+      likeScore,
+      tier: 'legendary',
+      tierLabel: 'Efsane Geçti!',
+      badgeTone: 'gold',
+      scoreGain: Math.round(event.baseScore * 1.45),
+      repGain: Math.max(3, Math.round(event.baseReputation * 1.4)),
+      sponsorIncome: Math.round(event.sponsorPotential * 1.3),
+    };
   }
 
+  if (likeScore >= 66) {
+    return {
+      likeScore,
+      tier: 'loved',
+      tierLabel: 'Çok Sevildi',
+      badgeTone: 'green',
+      scoreGain: Math.round(event.baseScore * 1.1),
+      repGain: Math.max(2, Math.round(event.baseReputation * 1.0)),
+      sponsorIncome: Math.round(event.sponsorPotential * 1.0),
+    };
+  }
+
+  if (likeScore >= 48) {
+    return {
+      likeScore,
+      tier: 'decent',
+      tierLabel: 'İdare Eder',
+      badgeTone: 'amber',
+      scoreGain: Math.round(event.baseScore * 0.75),
+      repGain: Math.max(1, Math.round(event.baseReputation * 0.5)),
+      sponsorIncome: Math.round(event.sponsorPotential * 0.72),
+    };
+  }
+
+  // Failed / underwhelming event inflicts BOTH real cash loss (minimal sponsor return vs upfront budget)
+  // AND noticeable reputation drop!
   return {
     likeScore,
-    tier,
-    tierLabel,
-    badgeTone,
-    scoreGain: Math.round(event.baseScore * scoreMult),
-    repGain: Math.max(1, Math.round(event.baseReputation * repMult)),
-    sponsorIncome: Math.round(event.sponsorPotential * sponsorMult),
+    tier: 'underwhelming',
+    tierLabel: 'Başarısız Geçti!',
+    badgeTone: 'red',
+    scoreGain: Math.round(event.baseScore * 0.25),
+    repGain: -(event.isMajor ? 8 : 5),
+    sponsorIncome: Math.round(event.sponsorPotential * 0.18),
   };
 }
 
@@ -308,26 +328,32 @@ export function hostClubEvent(
   );
 
   const netBudget = outcome.sponsorIncome - def.budgetCost;
-  const deltas: ResourceDelta = {
+  const baseDeltas: ResourceDelta = {
     score: outcome.scoreGain,
     reputation: outcome.repGain,
     budget: netBudget,
     energy: -def.energyCost,
   };
+  const boosted = applyActivityMultipliers(baseDeltas, state.furniture, state.roomLevel);
+  const deltas = boosted.finalDeltas;
 
   const quotes = STUDENT_COMMENTS_BY_TIER[outcome.tier];
   const quote = quotes[Math.min(quotes.length - 1, Math.floor(rng() * quotes.length))];
 
   const examNote =
     isExamWeek(state.week) && def.isMajor
-      ? ' (Sınav haftası kalabalığı biraz etkiledi!)'
+      ? ' (Sınav haftası katılımı sert düşürdü!)'
+      : '';
+  const multiplierNote =
+    boosted.bonusScore > 0 || boosted.bonusReputation > 0
+      ? ` (Oda çarpanı: +${boosted.bonusScore} Skor${boosted.bonusReputation > 0 ? `, +${boosted.bonusReputation}% İtibar` : ''})`
       : '';
 
   const storyByTier: Record<EventRatingTier, string> = {
-    legendary: `Amfi tıklım tıklım doldu! Oda kaliten ve yüksek kulüp itibarın sayesinde sponsorlar ${outcome.sponsorIncome}₺ destek bıraktı.${examNote}`,
-    loved: `Etkinlik büyük beğeni topladı, katılımcılar mutlu ayrıldı ve ${outcome.sponsorIncome}₺ sponsor katkısı sağlandı.${examNote}`,
-    decent: `Organizasyon sorunsuz tamamlandı; katılım orta düzeyde kalsa da ${outcome.sponsorIncome}₺ destek geldi.${examNote}`,
-    underwhelming: `Salon biraz tenha kaldı ama deneyime değerdi; yalnızca ${outcome.sponsorIncome}₺ küçük katkı toplanabildi.${examNote}`,
+    legendary: `Amfi tıklım tıklım doldu! Yüksek kulüp itibarın sayesinde sponsorlar ${outcome.sponsorIncome}₺ destek bıraktı.${examNote}${multiplierNote}`,
+    loved: `Etkinlik büyük beğeni topladı; katılımcılar mutlu ayrıldı ve ${outcome.sponsorIncome}₺ sponsor katkısı sağlandı.${examNote}${multiplierNote}`,
+    decent: `Organizasyon tamamlandı ancak katılım orta düzeyde kaldığı için yalnızca ${outcome.sponsorIncome}₺ destek toplanabildi.${examNote}${multiplierNote}`,
+    underwhelming: `Salon boş kaldı ve teknik aksaklıklar yaşandı! Ön bütçenin büyük kısmı yandı (yalnızca ${outcome.sponsorIncome}₺ geri döndü) ve kulüp itibarı ciddi zarar gördü.${examNote}`,
   };
 
   const resultModal: ActionResultPayload = {
@@ -341,8 +367,8 @@ export function hostClubEvent(
     ratingTier: outcome.tier,
     studentQuote: quote,
     deltas: {
-      score: outcome.scoreGain,
-      reputation: outcome.repGain,
+      score: deltas.score,
+      reputation: deltas.reputation,
       budget: netBudget,
     },
   };
@@ -415,16 +441,23 @@ export function respondToProposal(
   }
 
   const netBudget = (def.rewardBudget ?? 0) - def.budgetCost;
-  const deltas: ResourceDelta = {
+  const baseDeltas: ResourceDelta = {
     score: def.rewardScore,
     reputation: def.rewardReputation,
     budget: netBudget,
     energy: -def.energyCost,
   };
+  const boosted = applyActivityMultipliers(baseDeltas, state.furniture, state.roomLevel);
+  const deltas = boosted.finalDeltas;
 
   const nextProposals = state.weeklyBoard.proposals.map((p) =>
     p.proposalId === proposalId ? { ...p, status: 'accepted' as const } : p
   );
+
+  const bonusNote =
+    boosted.bonusScore > 0 || boosted.bonusReputation > 0
+      ? ` (Oda çarpanı: +${boosted.bonusScore} Skor${boosted.bonusReputation > 0 ? `, +${boosted.bonusReputation}% İtibar` : ''})`
+      : '';
 
   const resultModal: ActionResultPayload = {
     kind: 'proposal',
@@ -432,10 +465,10 @@ export function respondToProposal(
     subtitle: `${def.partnerClub} ile Ortak Etkinlik`,
     badgeText: 'Ortaklık Başarılı!',
     badgeTone: 'blue',
-    story: def.acceptNote,
+    story: `${def.acceptNote}${bonusNote}`,
     deltas: {
-      score: def.rewardScore,
-      reputation: def.rewardReputation,
+      score: deltas.score,
+      reputation: deltas.reputation,
       budget: netBudget,
     },
   };
@@ -498,7 +531,9 @@ export function resolveMeetingDecision(
   // Risk roll: if riskPercent is 0 (safe), always succeeds; otherwise fail if roll < riskPercent
   const rollPercent = Math.floor(rng() * 100);
   const positive = option.riskPercent === 0 || rollPercent >= option.riskPercent;
-  const deltas = positive ? option.successDeltas : option.failDeltas;
+  const rawDeltas = positive ? option.successDeltas : option.failDeltas;
+  const boosted = applyActivityMultipliers(rawDeltas, state.furniture, state.roomLevel);
+  const deltas = boosted.finalDeltas;
 
   const riskLabelMap = {
     high: 'Yüksek Riskli Karar',
@@ -506,13 +541,18 @@ export function resolveMeetingDecision(
     safe: 'Güvenli Karar',
   };
 
+  const bonusNote =
+    positive && (boosted.bonusScore > 0 || boosted.bonusReputation > 0)
+      ? ` (Oda çarpanı: +${boosted.bonusScore} Skor${boosted.bonusReputation > 0 ? `, +${boosted.bonusReputation}% İtibar` : ''})`
+      : '';
+
   const resultModal: ActionResultPayload = {
     kind: 'meeting',
     title: positive ? option.successTitle : option.failTitle,
     subtitle: `Yönetim Kurulu Kararı · ${riskLabelMap[option.riskLevel]}`,
     badgeText: positive ? 'Karar Tuttu!' : 'Risk Ters Tepti!',
     badgeTone: positive ? (option.riskLevel === 'high' ? 'gold' : 'green') : 'red',
-    story: positive ? option.successStory : option.failStory,
+    story: `${positive ? option.successStory : option.failStory}${bonusNote}`,
     deltas,
     riskRollSummary:
       option.riskPercent === 0
@@ -596,7 +636,7 @@ export function computePresidentArchetype(
   resources: Resources,
   stats: CareerStats
 ): { title: string; description: string } {
-  if (resources.score >= 1200 && resources.reputation >= 75) {
+  if (resources.score >= 950 && resources.reputation >= 75) {
     return {
       title: 'Efsane Fizik Başkanı',
       description:

@@ -73,15 +73,17 @@ test('isometric projection round-trips cleanly for all 6x6 tile centers', () => 
   }
 });
 
-test('6x6 grid occupancy blocks desk & plant while allowing walking to wooden chair', () => {
+test('6x6 grid occupancy blocks desk, plant & central board table while allowing walking to wooden chair', () => {
   const blocked = buildBlockedTileSet(STARTER_FURNITURE);
   assert.equal(blocked.has('1,1'), true);
   assert.equal(blocked.has('2,1'), true);
   assert.equal(blocked.has('4,1'), true);
+  assert.equal(blocked.has('2,4'), true); // central board table
+  assert.equal(blocked.has('3,4'), true); // central board table
   assert.equal(blocked.has('1,2'), false); // wooden chair is walkable/sittable
 
   const walkable = getWalkableTiles(STARTER_FURNITURE);
-  assert.equal(walkable.length, 36 - 3);
+  assert.equal(walkable.length, 36 - 5);
 
   const path = findGridPath({ col: 0, row: 0 }, { col: 1, row: 2 }, blocked);
   assert.ok(path.length > 0);
@@ -107,13 +109,13 @@ test('resource deltas clamp reputation to [0, 100], budget >= 0, and refill ener
   assert.equal(refilled.energy, refilled.maxEnergy);
 });
 
-test('boosting club morale spends energy and increases score & reputation', () => {
+test('boosting club morale spends energy and gives modest active score without free reputation spam', () => {
   const state = createInitialGameState();
   const res = boostClubMorale(state);
   assert.equal(res.didBoost, true);
   assert.equal(res.nextState.resources.energy, 85);
-  assert.equal(res.nextState.resources.score, state.resources.score + 8);
-  assert.equal(res.nextState.resources.reputation, state.resources.reputation + 1);
+  assert.equal(res.nextState.resources.score, state.resources.score + 4);
+  assert.equal(res.nextState.resources.reputation, state.resources.reputation);
 });
 
 test('advancing 30 weeks triggers midterm/final events and finishes with Year-End Report', () => {
@@ -143,7 +145,7 @@ test('advancing 30 weeks triggers midterm/final events and finishes with Year-En
   assert.ok(['S', 'A', 'B', 'C'].includes(finalResult.nextState.yearSummary!.grade));
 
   const highReport = computeYearEndReport(
-    { score: 900, budget: 2500, reputation: 90, energy: 100, maxEnergy: 100 },
+    { score: 850, budget: 1500, reputation: 85, energy: 100, maxEnergy: 100 },
     finalResult.nextState.history
   );
   assert.equal(highReport.grade, 'S');

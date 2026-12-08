@@ -1,13 +1,14 @@
 import React from 'react';
 import { getItemDisplayMeta } from '../data/shopItems';
 import { FurnitureSpritePreview } from '../pixel/FurnitureSprites';
-import { InventoryEntry } from '../types/game';
+import { InventoryEntry, ItemPlacementKind } from '../types/game';
 import { soundFX } from '../utils/sound';
 
 interface RoomEditBarProps {
   inventory: InventoryEntry[];
   selectedInventoryId: string | null;
   movingItemName: string | null;
+  movingItemPlacement?: ItemPlacementKind | null;
   onSelectInventoryItem: (instanceId: string | null) => void;
   onCancelMove: () => void;
   onOpenShop: () => void;
@@ -15,25 +16,32 @@ interface RoomEditBarProps {
 }
 
 /**
- * Mobile-friendly "Tap to Select, Tap Empty Green Tile to Place" dock shown in Room Edit Mode.
+ * Mobile-friendly "Tap to Select, Tap Empty Green Tile or Wall Slot to Place" dock shown in Room Edit Mode.
  */
 export const RoomEditBar: React.FC<RoomEditBarProps> = ({
   inventory,
   selectedInventoryId,
   movingItemName,
+  movingItemPlacement = null,
   onSelectInventoryItem,
   onCancelMove,
   onOpenShop,
   onFinishEdit,
 }) => {
   const selectedEntry = inventory.find((e) => e.instanceId === selectedInventoryId) ?? null;
-  const selectedName = selectedEntry ? getItemDisplayMeta(selectedEntry.itemId).name : null;
+  const selectedMeta = selectedEntry ? getItemDisplayMeta(selectedEntry.itemId) : null;
 
-  let statusHint = 'Depodan eşya seç veya odadaki eşyaya dokunup taşı/kaldır';
+  let statusHint = 'Depodan zemin/duvar eşyası seç veya odadaki eşyaya dokunup taşı/kaldır';
   if (movingItemName) {
-    statusHint = `“${movingItemName}” taşınıyor — boş yeşil bir kareye dokun!`;
-  } else if (selectedName) {
-    statusHint = `“${selectedName}” seçili — yerleştirmek için yeşil bir kareye dokun!`;
+    statusHint =
+      movingItemPlacement === 'wall'
+        ? `“${movingItemName}” taşınıyor — asmak için duvardaki yeşil bir yuvaya dokun!`
+        : `“${movingItemName}” taşınıyor — boş yeşil bir zemin karesine dokun!`;
+  } else if (selectedMeta) {
+    statusHint =
+      selectedMeta.placementKind === 'wall'
+        ? `“${selectedMeta.name}” seçili — asmak için duvardaki yeşil bir yuvaya dokun!`
+        : `“${selectedMeta.name}” seçili — yerleştirmek için yeşil bir zemin karesine dokun!`;
   }
 
   return (
@@ -93,6 +101,7 @@ export const RoomEditBar: React.FC<RoomEditBarProps> = ({
             inventory.map((entry) => {
               const meta = getItemDisplayMeta(entry.itemId);
               const isSelected = entry.instanceId === selectedInventoryId;
+              const isWall = meta.placementKind === 'wall';
               return (
                 <button
                   key={entry.instanceId}
@@ -110,9 +119,18 @@ export const RoomEditBar: React.FC<RoomEditBarProps> = ({
                   }`}
                 >
                   <FurnitureSpritePreview itemId={entry.itemId} className="w-9 h-9" />
-                  <span className="text-xs font-bold whitespace-nowrap max-w-[175px] truncate">
-                    {meta.name}
-                  </span>
+                  <div className="text-left leading-tight max-w-[165px]">
+                    <span className="block text-xs font-bold whitespace-nowrap truncate">
+                      {meta.name}
+                    </span>
+                    <span
+                      className={`block text-[10px] font-bold ${
+                        isWall ? 'text-[#7DD3FC]' : 'text-[#C8B294]'
+                      }`}
+                    >
+                      {isWall ? 'Duvar Dekoru' : 'Zemin Eşyası'}
+                    </span>
+                  </div>
                 </button>
               );
             })
